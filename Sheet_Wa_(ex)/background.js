@@ -129,6 +129,20 @@ async function runSending(dataset, options) {
   const auto = !!options.auto;
   let token = options.token; // Auth Token from Popup
 
+  // New Options
+  const randomDelay = !!options.randomDelay;
+  const maxDelayMs = Number(options.maxDelayMs) || (delayMs + 2000);
+  const autoPause = !!options.autoPause;
+  const autoPauseAfter = Number(options.autoPauseAfter) || 40;
+  const autoPauseDurationMinutes = Number(options.autoPauseDurationMinutes) || 5;
+  const unsubscribe = !!options.unsubscribe;
+  const timestamp = !!options.timestamp;
+  const keepAwake = !!options.keepAwake;
+
+  if (keepAwake && chrome.power) {
+    chrome.power.requestKeepAwake('display');
+  }
+
   // If token not passed in options, try to get from storage
   if (!token) {
     const db = await chrome.storage.local.get('sheetwa_token');
@@ -142,6 +156,7 @@ async function runSending(dataset, options) {
   if (!tabId) {
     broadcast('No active tab found', 'Open a tab and try again');
     isRunning = false;
+    if (keepAwake && chrome.power) chrome.power.releaseKeepAwake();
     return false;
   }
 
@@ -150,10 +165,20 @@ async function runSending(dataset, options) {
   let sessionLogs = [];
 
   for (let i = 0; i < total; i++) {
+    // Auto Pause Logic (dynamic)
+    if (autoPause && i > 0 && i % autoPauseAfter === 0) {
+      broadcast(`Pausing for ${autoPauseDurationMinutes}m (Auto Pause)...`, `Processed ${i}/${total}`);
+      await delay(autoPauseDurationMinutes * 60 * 1000); // 5 minutes
+    }
+
     const row = dataset[i];
     const phoneRaw = getPhone(row);
     const phone = normalizePhone(phoneRaw);
-    const message = renderTemplate(tpl, row);
+    let message = renderTemplate(tpl, row);
+
+    // Append Options
+    if (unsubscribe) message += "\n\nReply 'STOP' to unsubscribe";
+    if (timestamp) message += `\n\n[${new Date().toLocaleTimeString()}]`;
 
     if (!phone || !message) continue;
 
@@ -168,32 +193,35 @@ async function runSending(dataset, options) {
 
     let status = auto ? 'failed' : 'opened_manual';
 
+    // Calculate Delay
+    let waitTime = delayMs;
+    if (randomDelay && maxDelayMs > delayMs) {
+      waitTime = Math.floor(Math.random() * (maxDelayMs - delayMs + 1)) + delayMs;
+    }
+
     if (auto) {
       try {
-        // Initial load wait
-        await delay(3000); // Increased from 1000 to 3000 to allow network load
-
+        // Dynamic wait: autoSendInTab waits for the chat input to appear
         const ok = await autoSendInTab(tabId);
 
         if (ok) {
           status = 'sent';
-          // Optional: Small delay between messages to prevent spam detection
-          await delay(1000);
+          // No extra fixed delay here, relying on Randomized Delay below
         } else {
           status = 'failed';
           console.log(`Failed to send to ${phone}`);
         }
 
-        // User specified delay
-        await delay(delayMs);
+        // User specified delay (or random)
+        await delay(waitTime);
 
       } catch (e) {
         console.error(e);
         status = 'failed';
-        await delay(delayMs);
+        await delay(waitTime);
       }
     } else {
-      await delay(delayMs);
+      await delay(waitTime);
     }
 
     // Add to logs
@@ -207,6 +235,10 @@ async function runSending(dataset, options) {
         timestamp: Date.now()
       }
     });
+  }
+
+  if (keepAwake && chrome.power) {
+    chrome.power.releaseKeepAwake();
   }
 
   // Send Batch Logs to Server

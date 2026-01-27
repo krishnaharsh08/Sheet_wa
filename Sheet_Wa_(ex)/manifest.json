@@ -10,7 +10,8 @@
   "permissions": [
     "tabs",
     "scripting",
-    "storage"
+    "storage",
+    "power"
   ],
   "host_permissions": [
     "https://web.whatsapp.com/*",

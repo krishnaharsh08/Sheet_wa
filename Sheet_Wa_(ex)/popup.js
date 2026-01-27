@@ -28,7 +28,51 @@ const els = {
   template: document.getElementById('template'),
   delay: document.getElementById('delayInput'),
   auto: document.getElementById('autoSendChk'),
+  maxDelayContainer: document.getElementById('maxDelayContainer'),
+  maxDelay: document.getElementById('maxDelayInput'),
+  randomDelay: document.getElementById('randomDelayChk'),
+  autoPause: document.getElementById('autoPauseChk'),
+  autoPauseSettings: document.getElementById('autoPauseSettings'),
+  autoPauseAfter: document.getElementById('autoPauseAfterInput'),
+  autoPauseDuration: document.getElementById('autoPauseDurationInput'),
+  unsubscribe: document.getElementById('unsubscribeChk'),
+  timestamp: document.getElementById('timestampChk'),
+  keepAwake: document.getElementById('keepAwakeChk'),
+  delayWarning: document.getElementById('delayWarning'),
 };
+
+// ... existing code ...
+
+// Delay Safety Logic
+function checkDelaySafety() {
+  const minVal = parseFloat(els.delay.value) || 0;
+  const warning = els.delayWarning;
+
+  if (!warning) return;
+
+  // Default: Hide
+  warning.classList.add('hidden');
+  warning.textContent = '';
+  warning.style.backgroundColor = '';
+  warning.style.color = '';
+
+  if (minVal < 10) {
+    // Red Warning
+    warning.classList.remove('hidden');
+    warning.style.backgroundColor = '#FEE2E2'; // Red-100
+    warning.style.color = '#B91C1C';           // Red-700
+    warning.textContent = '⚠️ Caution: Time-gap under 10s is risky.';
+  } else if (minVal < 15) {
+    // Yellow Warning
+    warning.classList.remove('hidden');
+    warning.style.backgroundColor = '#FEF3C7'; // Amber-100
+    warning.style.color = '#B45309';           // Amber-700
+    warning.textContent = '⚠️ Caution: Add a suitable time-gap for safety.';
+  }
+}
+
+// Event listeners moved to bottom
+
 
 // State
 let dataset = [];
@@ -231,14 +275,58 @@ function parseCSV(text) {
   return out;
 }
 
+// Assuming 'els' is defined globally or in an accessible scope
+// This block should be placed where 'els' is initialized, e.g., at the top of the script
+// Event Listeners for new settings toggle logic moved to appropriate locations
+
+
+// Auto Pause toggle logic
+els.autoPause.addEventListener('change', () => {
+  if (els.autoPause.checked) {
+    els.autoPauseSettings.classList.remove('hidden');
+  } else {
+    els.autoPauseSettings.classList.add('hidden');
+  }
+});
+
+// Event Listeners for Delay Safety
+els.delay.addEventListener('input', checkDelaySafety);
+els.maxDelay.addEventListener('input', checkDelaySafety);
+
+// Random Delay UI Logic
+els.randomDelay.addEventListener('change', () => {
+  if (els.randomDelay.checked) {
+    els.maxDelayContainer.classList.remove('hidden');
+  } else {
+    els.maxDelayContainer.classList.add('hidden');
+  }
+});
+
+// Initial Check
+checkDelaySafety();
+
 async function startSending() {
   if (isSending) return;
   isSending = true;
   els.start.disabled = true;
 
   const tpl = els.template.value.trim();
-  SEND_DELAY_MS = parseInt(els.delay.value, 10) || DEFAULT_DELAY_MS;
+  const delaySeconds = parseFloat(els.delay.value) || 3;
+  SEND_DELAY_MS = delaySeconds * 1000;
   const auto = !!els.auto.checked;
+
+  // New Options
+  const maxDelaySeconds = parseFloat(els.maxDelay.value) || (delaySeconds + 2);
+  const maxDelayMs = maxDelaySeconds * 1000;
+  const randomDelay = !!els.randomDelay.checked;
+
+  const autoPause = !!els.autoPause.checked;
+  const autoPauseAfter = parseInt(els.autoPauseAfter.value, 10) || 40;
+  const autoPauseDurationMinutes = parseInt(els.autoPauseDuration.value, 10) || 5;
+
+  const unsubscribe = !!els.unsubscribe.checked;
+  const timestamp = !!els.timestamp.checked;
+  const keepAwake = !!els.keepAwake.checked;
 
   // Get active tab
   const tabId = await new Promise(resolve => {
@@ -250,7 +338,21 @@ async function startSending() {
   chrome.runtime.sendMessage({
     type: 'START_SENDING',
     dataset,
-    options: { tpl, delayMs: SEND_DELAY_MS, auto, tabId, token: authToken } // Passing token for logging
+    options: {
+      tpl,
+      delayMs: SEND_DELAY_MS,
+      auto,
+      tabId,
+      token: authToken,
+      maxDelayMs,
+      randomDelay,
+      autoPause,
+      autoPauseAfter,
+      autoPauseDurationMinutes,
+      unsubscribe,
+      timestamp,
+      keepAwake
+    }
   }, (resp) => {
     if (!resp || !resp.ok) {
       updateStatus('Failed to start');
