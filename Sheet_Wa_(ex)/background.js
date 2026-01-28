@@ -46,7 +46,7 @@ async function autoSendInTab(tabId) {
           if (continueBtn) {
             console.log('SheetWA: Clicking Continue button...');
             continueBtn.click();
-            await sleep(3000);
+            await sleep(1000);
           }
 
           // 2. Wait for the message box to be ready
@@ -60,20 +60,23 @@ async function autoSendInTab(tabId) {
             if (composer && (composer.innerText.trim().length > 0 || composer.textContent.trim().length > 0)) {
               break;
             }
-            await sleep(500);
+            await sleep(100);
           }
 
           if (!composer) return false;
 
           composer.focus();
-          await sleep(500);
+          // Force WhatsApp to recognize the text from the URL
+          composer.dispatchEvent(new Event('input', { bubbles: true }));
+          await sleep(50);
 
           // 3. Find and click the Send button
           let sent = false;
           const sendSelectors = [
             'span[data-icon="send"]',
             '[data-icon="send"]',
-            'button[aria-label="Send"]'
+            'button[aria-label="Send"]',
+            'button span[data-icon="send"]'
           ];
 
           for (let i = 0; i < 20; i++) {
@@ -81,24 +84,28 @@ async function autoSendInTab(tabId) {
               const btn = document.querySelector(sel);
               if (btn) {
                 const clickable = btn.closest('button') || btn;
-                clickable.click();
-                sent = true;
-                break;
+                if (!clickable.disabled) {
+                  clickable.click();
+                  sent = true;
+                  break;
+                }
               }
             }
             if (sent) break;
-            await sleep(500);
+            await sleep(50);
           }
 
-          // 4. Fallback: Enter Key
+          // 4. Fallback: Enter Key (if button not found or clicked but failed)
           if (!sent) {
+            console.log('SheetWA: Button not found, trying Enter key...');
             const eventOps = { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true };
             composer.dispatchEvent(new KeyboardEvent('keydown', eventOps));
+            await sleep(100);
             composer.dispatchEvent(new KeyboardEvent('keyup', eventOps));
             sent = true;
           }
 
-          await sleep(1000);
+          await sleep(200);
           return sent;
         }
         return trySend();
@@ -241,8 +248,8 @@ async function runSending(dataset, options) {
       broadcast(`Opening ${phone}`, `${i + 1} of ${total}`, sentCount, total);
       await navigateInTab(tabId, url);
 
-      // Small 2s buffer to let the browser start the request
-      if (await interruptibleDelay(2000)) break;
+      // Higher frequency buffer (1s) to start checking
+      if (await interruptibleDelay(1000)) break;
 
       let status = 'failed';
       if (auto) {
