@@ -10,58 +10,44 @@
 </head>
 
 <body>
-
-  <!-- Header -->
   <header class="header">
     <div class="brand">
       <div class="brand-icon">S</div>
       <span>SheetWA</span>
     </div>
-    <div id="user-controls" class="hidden">
+    <div id="user-controls" class="hidden" style="display: flex; gap: 8px; align-items: center;">
+      <button id="resetExtBtn" title="Reset Connection" class="btn btn-secondary btn-sm"
+        style="padding: 4px 8px;">Reset</button>
       <button id="logoutBtn" class="btn btn-secondary btn-sm">Logout</button>
     </div>
   </header>
 
   <div class="container">
-
-    <!-- Auth Section -->
     <div id="auth-section" class="card">
-      <h2 id="auth-title" class="section-title" style="font-size: 16px; margin-bottom: 16px; text-transform: none;">
-        Welcome Back</h2>
-
+      <h2 id="auth-title" class="section-title">Welcome Back</h2>
       <div class="form-group hidden" id="nameGroup">
         <label for="nameInput">Full Name</label>
         <input type="text" id="nameInput" placeholder="John Doe">
       </div>
-
       <div class="form-group">
         <label for="emailInput">Email Address</label>
         <input type="email" id="emailInput" placeholder="name@company.com">
       </div>
-
       <div class="form-group">
         <label for="passwordInput">Password</label>
         <input type="password" id="passwordInput" placeholder="••••••••">
       </div>
-
       <button id="authBtn" class="btn btn-primary mb-2">Sign In</button>
       <div id="authError" class="text-error text-center"></div>
-
       <div class="auth-footer">
         <span id="switchText">Don't have an account?</span>
         <a id="toggleAuth" class="link">Create one</a>
       </div>
     </div>
 
-    <!-- Main App Section -->
     <div id="main-section" class="hidden">
-
-      <!-- Step 1: Upload -->
       <div class="card">
-        <div class="section-title">
-          <span>1. Recipients</span>
-          <span class="text-muted" style="font-size: 10px;">.csv</span>
-        </div>
+        <div class="section-title">1. Recipients (.csv)</div>
         <div class="file-upload-wrapper">
           <label for="csvInput" class="file-input-label">
             <span id="fileNameDisplay">Click to upload CSV</span>
@@ -71,104 +57,76 @@
         <div id="meta" class="meta-info"></div>
       </div>
 
-      <!-- Step 2: Message -->
       <div class="card">
-        <div class="section-title">
-          <span>2. Message</span>
-          <span class="text-muted" style="font-size: 10px;">supports {{variables}}</span>
-        </div>
-        <textarea id="template" placeholder="Hello {{name}}, checking in on your order..."
-          spellcheck="false"></textarea>
+        <div class="section-title">2. Message (supports {{vars}})</div>
+        <textarea id="template" placeholder="Hello {{name}}..."></textarea>
       </div>
 
-      <!-- Step 3: Settings & Send -->
       <div class="card">
         <div class="section-title">3. Settings</div>
-
-        <div style="margin-bottom: 16px;">
-          <div style="display: flex; gap: 12px; margin-bottom: 12px;">
-            <label class="toggle-label" style="flex: 1;">
-              <input type="checkbox" id="autoSendChk" checked>
-              <span>Auto Send</span>
-            </label>
-
-            <label class="toggle-label" style="flex: 1;">
-              <input type="checkbox" id="keepAwakeChk">
-              <span>Prevent Sleep</span>
-            </label>
+        <div style="margin-bottom: 12px;">
+          <div style="display: flex; gap: 12px; margin-bottom: 8px;">
+            <label class="toggle-label"><input type="checkbox" id="autoSendChk" checked> Auto Send</label>
+            <label class="toggle-label"><input type="checkbox" id="keepAwakeChk"> Keep Awake</label>
           </div>
 
-          <!-- Delay Section -->
           <div
-            style="background: #F8FAFC; padding: 10px; border-radius: 6px; border: 1px solid #E2E8F0; margin-bottom: 12px;">
+            style="background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 8px;">
             <div style="display: flex; gap: 8px; margin-bottom: 8px;">
               <div style="flex: 1;">
-                <label style="font-size: 11px; margin-bottom: 2px; display: block; color: var(--text-muted);">Min Delay
-                  (s)</label>
-                <input type="number" id="delayInput" value="3" min="0.5" step="0.5" style="width: 100%; padding: 6px;">
+                <label style="font-size: 10px;">Min Delay (s)</label>
+                <input type="number" id="delayInput" value="3" min="0.5" step="0.5" style="padding: 4px;">
               </div>
               <div style="flex: 1;" id="maxDelayContainer" class="hidden">
-                <label style="font-size: 11px; margin-bottom: 2px; display: block; color: var(--text-muted);">Max Delay
-                  (s)</label>
-                <input type="number" id="maxDelayInput" value="5" min="0.5" step="0.5"
-                  style="width: 100%; padding: 6px;">
+                <label style="font-size: 10px;">Max Delay (s)</label>
+                <input type="number" id="maxDelayInput" value="5" min="0.5" step="0.5" style="padding: 4px;">
               </div>
             </div>
-            <label class="toggle-label">
-              <input type="checkbox" id="randomDelayChk">
-              <span>Randomize Delay (Time Gap)</span>
-            </label>
+            <label class="toggle-label"><input type="checkbox" id="randomDelayChk"> Random Delay</label>
           </div>
 
-          <!-- Other Options -->
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <label class="toggle-label">
-              <input type="checkbox" id="autoPauseChk">
-              <span>Pause 5m after 40 messages</span>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label class="toggle-label"><input type="checkbox" id="autoPauseChk"> Auto-Pause Protection</label>
+            <div id="autoPauseSettings" class="hidden"
+              style="padding: 8px; background: #FFF7ED; border-radius: 4px; font-size: 11px;">
+              Pause for <input type="number" id="autoPauseDurationInput" value="5" style="width: 40px; padding: 2px;">
+              mins after
+              <input type="number" id="autoPauseAfterInput" value="40" style="width: 40px; padding: 2px;"> msgs.
+            </div>
+            <label class="toggle-label"><input type="checkbox" id="unsubscribeChk"> Unsubscribe link</label>
+            <label class="toggle-label"><input type="checkbox" id="timestampChk"> Timestamp</label>
+
+            <!-- Scheduled Start -->
+            <label class="toggle-label" style="margin-top: 4px; color: var(--primary-color);">
+              <input type="checkbox" id="scheduleChk"> Schedule Start Time
             </label>
-            <label class="toggle-label">
-              <input type="checkbox" id="unsubscribeChk">
-              <span>Add Unsubscribe Link</span>
-            </label>
-            <label class="toggle-label">
-              <input type="checkbox" id="timestampChk">
-              <span>Append Timestamp</span>
-            </label>
+            <div id="scheduleSettings" class="hidden"
+              style="padding: 8px; background: #EFF6FF; border-radius: 4px; margin-top: 4px;">
+              <label style="font-size: 10px; display: block; margin-bottom: 4px;">Start Date & Time</label>
+              <input type="datetime-local" id="scheduleTimeInput"
+                style="width: 100%; border: 1px solid #BFDBFE; padding: 4px; font-size: 12px; border-radius: 4px;">
+            </div>
           </div>
         </div>
-
-        <button id="startBtn" class="btn btn-primary" disabled>
-          Start Campaign
-        </button>
+        <div id="delayWarning" class="hidden text-error" style="margin-bottom: 8px; font-size: 10px;"></div>
+        <div style="display: flex; gap: 8px;">
+          <button id="startBtn" class="btn btn-primary" disabled>Start Campaign</button>
+          <button id="stopBtn" class="btn btn-secondary hidden"
+            style="border-color: var(--error-color); color: var(--error-color);">Stop</button>
+        </div>
       </div>
 
-      <!-- Status Bar -->
       <div id="status-container" class="status-bar hidden">
-        <div style="width: 8px; height: 8px; background: #3730A3; border-radius: 50%; animation: pulse 1s infinite;">
+        <div style="display: flex; flex-direction: column; width: 100%;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div id="status">Ready</div>
+            <div id="timer" style="font-size: 11px; font-weight: 600;">00:00:00</div>
+          </div>
+          <div id="counters" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Sent: 0 | Total: 0</div>
         </div>
-        <div id="status">Ready</div>
       </div>
-
     </div>
-
   </div>
-
-  <style>
-    @keyframes pulse {
-      0% {
-        opacity: 1;
-      }
-
-      50% {
-        opacity: 0.5;
-      }
-
-      100% {
-        opacity: 1;
-      }
-    }
-  </style>
-
   <script src="popup.js"></script>
 </body>
 

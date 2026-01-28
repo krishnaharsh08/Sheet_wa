@@ -1,13 +1,20 @@
 let isRunning = false;
+let stopRequested = false;
+let startTime = null;
 const API_URL = 'http://localhost:5000/api';
 
-function delay(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+async function interruptibleDelay(ms) {
+  const start = Date.now();
+  while (Date.now() - start < ms) {
+    if (stopRequested) return true; // Interrupted
+    await new Promise(resolve => setTimeout(resolve, 100)); // Check every 100ms
+  }
+  return false; // Finished normally
 }
 
 function getActiveTabId() {
   return new Promise(resolve => {
-    chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
+    chrome.tabs.query({ active: true, lastFocusedWindow: true }, tabs => {
       resolve(tabs && tabs[0] ? tabs[0].id : undefined);
     });
   });
@@ -21,57 +28,87 @@ function navigateInTab(tabId, url) {
 }
 
 async function autoSendInTab(tabId) {
-  const results = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: () => {
-      const sleep = ms => new Promise(r => setTimeout(r, ms));
-      async function trySend() {
-        // Wait for main chat to load logic
-        // 1. Try to find the input field first to ensure chat is loaded
-        for (let i = 0; i < 20; i++) {
-          const composer = document.querySelector('div[contenteditable="true"][data-tab="10"]')
-            || document.querySelector('div[contenteditable="true"]');
-          if (composer) {
-            composer.focus();
-            break;
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => {
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+        async function trySend() {
+          console.log('SheetWA: Task checking started...');
+
+          // 1. Handle "Continue to Chat" button with VALID CSS
+          const continueBtn = Array.from(document.querySelectorAll('a, button, div[role="button"]'))
+            .find(el => {
+              const txt = (el.textContent || '').toLowerCase();
+              return txt.includes('continue to chat') || txt.includes('use whatsapp web');
+            });
+
+          if (continueBtn) {
+            console.log('SheetWA: Clicking Continue button...');
+            continueBtn.click();
+            await sleep(3000);
           }
-          await sleep(500);
-        }
 
-        // 2. Try to find/click Send button
-        for (let i = 0; i < 30; i++) {
-          const btn = document.querySelector('button[aria-label="Send"]')
-            || document.querySelector('[data-icon="send"]')
-            || document.querySelector('span[data-icon="send"]');
+          // 2. Wait for the message box to be ready
+          let composer = null;
+          for (let i = 0; i < 40; i++) {
+            composer = document.querySelector('div[contenteditable="true"][role="textbox"]')
+              || document.querySelector('#main footer div[contenteditable="true"]')
+              || document.querySelector('div[data-tab="10"]');
 
-          if (btn) {
-            // Sometimes the button is inside the found element or is the parent
-            const clickable = btn.closest('button') || btn;
-            clickable.click();
-            await sleep(1000); // Wait for send animation
-            return true;
+            // Check if text is present (WhatsApp populates it from the URL)
+            if (composer && (composer.innerText.trim().length > 0 || composer.textContent.trim().length > 0)) {
+              break;
+            }
+            await sleep(500);
           }
-          await sleep(500);
-        }
 
-        // 3. Fallback: Press Enter
-        const composer = document.querySelector('div[contenteditable="true"]');
-        if (composer) {
+          if (!composer) return false;
+
           composer.focus();
-          // Dispatch events to simulate pressing Enter
-          const eventOps = { key: 'Enter', code: 'Enter', which: 13, bubbles: true };
-          composer.dispatchEvent(new KeyboardEvent('keydown', eventOps));
-          composer.dispatchEvent(new KeyboardEvent('keypress', eventOps));
-          composer.dispatchEvent(new KeyboardEvent('keyup', eventOps));
+          await sleep(500);
+
+          // 3. Find and click the Send button
+          let sent = false;
+          const sendSelectors = [
+            'span[data-icon="send"]',
+            '[data-icon="send"]',
+            'button[aria-label="Send"]'
+          ];
+
+          for (let i = 0; i < 20; i++) {
+            for (const sel of sendSelectors) {
+              const btn = document.querySelector(sel);
+              if (btn) {
+                const clickable = btn.closest('button') || btn;
+                clickable.click();
+                sent = true;
+                break;
+              }
+            }
+            if (sent) break;
+            await sleep(500);
+          }
+
+          // 4. Fallback: Enter Key
+          if (!sent) {
+            const eventOps = { key: 'Enter', code: 'Enter', which: 13, keyCode: 13, bubbles: true };
+            composer.dispatchEvent(new KeyboardEvent('keydown', eventOps));
+            composer.dispatchEvent(new KeyboardEvent('keyup', eventOps));
+            sent = true;
+          }
+
           await sleep(1000);
-          return true;
+          return sent;
         }
-        return false;
+        return trySend();
       }
-      return trySend();
-    }
-  });
-  return Array.isArray(results) && results[0]?.result === true;
+    });
+    return Array.isArray(results) && results[0]?.result === true;
+  } catch (err) {
+    console.error('Script injection failed:', err);
+    return false;
+  }
 }
 
 function normalizePhone(input) {
@@ -83,9 +120,15 @@ function encodeMessage(msg) {
 }
 
 function getPhone(obj) {
-  const keys = ['phone', 'mobile', 'number'];
+  const keys = Object.keys(obj);
+  const priorities = ['phone', 'mobile', 'number', 'whatsapp', 'contact', 'tel'];
+  for (const p of priorities) {
+    const found = keys.find(k => k.toLowerCase().includes(p));
+    if (found && obj[found]) return obj[found];
+  }
+  // Try finding any column with 10+ digits
   for (const k of keys) {
-    if (obj[k]) return obj[k];
+    if (normalizePhone(obj[k]).length >= 10) return obj[k];
   }
   return '';
 }
@@ -99,9 +142,10 @@ function renderTemplate(tpl, row) {
   });
 }
 
-function broadcast(status, meta) {
-  chrome.runtime.sendMessage({ type: 'STATUS', status, meta }).catch(() => { });
-  chrome.storage.local.set({ sheetwa_status: status, sheetwa_meta: meta }).catch(() => { });
+function broadcast(status, meta, sent = 0, total = 0) {
+  const elapsed = startTime ? Math.floor((Date.now() - startTime) / 1000) : 0;
+  chrome.runtime.sendMessage({ type: 'STATUS', status, meta, sent, total, elapsed, isRunning }).catch(() => { });
+  chrome.storage.local.set({ sheetwa_status: status, sheetwa_meta: meta, sheetwa_sent: sent, sheetwa_total: total, sheetwa_startTime: startTime, sheetwa_isRunning: isRunning }).catch(() => { });
 }
 
 async function sendBatchLogs(token, logs) {
@@ -109,156 +153,149 @@ async function sendBatchLogs(token, logs) {
   try {
     await fetch(`${API_URL}/usage/batch`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
       body: JSON.stringify({ logs })
     });
-  } catch (e) {
-    console.error('Failed to send batch logs:', e);
-  }
+  } catch (e) { }
 }
 
 async function runSending(dataset, options) {
-  if (isRunning) return false;
+  if (isRunning) return;
   isRunning = true;
+  stopRequested = false;
+  startTime = Date.now();
 
-  const tpl = options.tpl || '';
-  const delayMs = Number(options.delayMs) || 3000;
-  const auto = !!options.auto;
-  let token = options.token; // Auth Token from Popup
+  const {
+    tpl, token, delayMs, auto, randomDelay, maxDelayMs,
+    unsubscribe, timestamp, keepAwake, tabId: prefTabId,
+    schedule, scheduledTime,
+    autoPause, autoPauseAfter, autoPauseDurationMinutes
+  } = options;
 
-  // New Options
-  const randomDelay = !!options.randomDelay;
-  const maxDelayMs = Number(options.maxDelayMs) || (delayMs + 2000);
-  const autoPause = !!options.autoPause;
-  const autoPauseAfter = Number(options.autoPauseAfter) || 40;
-  const autoPauseDurationMinutes = Number(options.autoPauseDurationMinutes) || 5;
-  const unsubscribe = !!options.unsubscribe;
-  const timestamp = !!options.timestamp;
-  const keepAwake = !!options.keepAwake;
+  try {
+    // 1. Handle Scheduling
+    if (schedule && scheduledTime) {
+      const targetDate = new Date(scheduledTime);
+      const now = new Date();
+      const waitTime = targetDate.getTime() - now.getTime();
 
-  if (keepAwake && chrome.power) {
-    chrome.power.requestKeepAwake('display');
-  }
-
-  // If token not passed in options, try to get from storage
-  if (!token) {
-    const db = await chrome.storage.local.get('sheetwa_token');
-    token = db.sheetwa_token;
-  }
-
-  let tabId = options.tabId;
-  if (!tabId) {
-    tabId = await getActiveTabId();
-  }
-  if (!tabId) {
-    broadcast('No active tab found', 'Open a tab and try again');
-    isRunning = false;
-    if (keepAwake && chrome.power) chrome.power.releaseKeepAwake();
-    return false;
-  }
-
-  const total = dataset.length;
-  let sent = 0;
-  let sessionLogs = [];
-
-  for (let i = 0; i < total; i++) {
-    // Auto Pause Logic (dynamic)
-    if (autoPause && i > 0 && i % autoPauseAfter === 0) {
-      broadcast(`Pausing for ${autoPauseDurationMinutes}m (Auto Pause)...`, `Processed ${i}/${total}`);
-      await delay(autoPauseDurationMinutes * 60 * 1000); // 5 minutes
-    }
-
-    const row = dataset[i];
-    const phoneRaw = getPhone(row);
-    const phone = normalizePhone(phoneRaw);
-    let message = renderTemplate(tpl, row);
-
-    // Append Options
-    if (unsubscribe) message += "\n\nReply 'STOP' to unsubscribe";
-    if (timestamp) message += `\n\n[${new Date().toLocaleTimeString()}]`;
-
-    if (!phone || !message) continue;
-
-    const text = encodeMessage(message);
-    const url = `https://web.whatsapp.com/send?phone=${phone}&text=${text}`;
-
-    sent += 1;
-    broadcast(`Sending to ${phone} (${sent}/${total})`, `Processed ${i + 1}/${total}`);
-
-    // Attempt navigation
-    await navigateInTab(tabId, url);
-
-    let status = auto ? 'failed' : 'opened_manual';
-
-    // Calculate Delay
-    let waitTime = delayMs;
-    if (randomDelay && maxDelayMs > delayMs) {
-      waitTime = Math.floor(Math.random() * (maxDelayMs - delayMs + 1)) + delayMs;
-    }
-
-    if (auto) {
-      try {
-        // Dynamic wait: autoSendInTab waits for the chat input to appear
-        const ok = await autoSendInTab(tabId);
-
-        if (ok) {
-          status = 'sent';
-          // No extra fixed delay here, relying on Randomized Delay below
-        } else {
-          status = 'failed';
-          console.log(`Failed to send to ${phone}`);
+      if (waitTime > 0) {
+        broadcast('Scheduled', `Starting at ${targetDate.toLocaleTimeString()}`, 0, dataset.length);
+        console.log(`SheetWA: Scheduling campaign for ${targetDate.toString()} (Waiting ${Math.floor(waitTime / 1000)}s)`);
+        if (await interruptibleDelay(waitTime)) {
+          isRunning = false;
+          broadcast('Stopped', 'Schedule cancelled.', 0, dataset.length);
+          return;
         }
-
-        // User specified delay (or random)
-        await delay(waitTime);
-
-      } catch (e) {
-        console.error(e);
-        status = 'failed';
-        await delay(waitTime);
       }
-    } else {
-      await delay(waitTime);
     }
 
-    // Add to logs
-    sessionLogs.push({
-      action: 'extension_send',
-      recipient: phone,
-      status: status,
-      messageText: message,
-      clientMeta: {
-        source: 'Extension',
-        timestamp: Date.now()
+    if (keepAwake && chrome.power) chrome.power.requestKeepAwake('display');
+
+    let tabId = prefTabId || await getActiveTabId();
+    if (!tabId) {
+      broadcast('Error', 'No Tab Found. Click WhatsApp Tab first.', 0, dataset.length);
+      return;
+    }
+
+    const total = dataset.length;
+    let sentCount = 0;
+    let sessionLogs = [];
+
+    for (let i = 0; i < total; i++) {
+      if (stopRequested) break;
+
+      // 1. Calculate and Execute User-Defined Delay
+      let wait = Number(delayMs) || 3000;
+      if (randomDelay) {
+        const max = Number(maxDelayMs) || (wait + 2000);
+        wait = Math.floor(Math.random() * (max - wait + 1)) + wait;
       }
-    });
-  }
 
-  if (keepAwake && chrome.power) {
-    chrome.power.releaseKeepAwake();
-  }
+      // Show waiting status to the user
+      broadcast(`Waiting ${Math.round(wait / 1000)}s...`, `${i + 1} of ${total}`, sentCount, total);
+      if (await interruptibleDelay(wait)) break;
 
-  // Send Batch Logs to Server
-  if (token && sessionLogs.length > 0) {
-    broadcast('Saving history...', 'Please wait');
-    await sendBatchLogs(token, sessionLogs);
-  }
+      // 2. Auto-Pause Protection (Second layer)
+      if (autoPause && i > 0 && i % autoPauseAfter === 0) {
+        const pauseMs = (autoPauseDurationMinutes || 5) * 60 * 1000;
+        const resumeTime = new Date(Date.now() + pauseMs).toLocaleTimeString();
+        broadcast('Auto-Pausing', `Resuming at ${resumeTime}`, sentCount, total);
+        if (await interruptibleDelay(pauseMs)) break;
+      }
 
-  broadcast('Done', `Processed ${total} row(s). Sent ${sent}.`);
-  chrome.runtime.sendMessage({ type: 'DONE', meta: `Processed ${total} row(s). Sent ${sent}.` }).catch(() => { });
-  isRunning = false;
-  return true;
+      if (stopRequested) break;
+
+      const row = dataset[i];
+      const phone = normalizePhone(getPhone(row));
+      let message = renderTemplate(tpl, row);
+
+      if (!phone || !message) continue;
+
+      if (unsubscribe) message += "\n\nReply 'STOP' to unsubscribe";
+      if (timestamp) message += `\n\n[${new Date().toLocaleTimeString()}]`;
+
+      const url = `https://web.whatsapp.com/send/?phone=${phone}&text=${encodeMessage(message)}`;
+
+      // 3. Navigate and Dynamic Send
+      broadcast(`Opening ${phone}`, `${i + 1} of ${total}`, sentCount, total);
+      await navigateInTab(tabId, url);
+
+      // Small 2s buffer to let the browser start the request
+      if (await interruptibleDelay(2000)) break;
+
+      let status = 'failed';
+      if (auto) {
+        // This function now handles the dynamic 20s search for the WhatsApp UI
+        if (await autoSendInTab(tabId)) {
+          status = 'sent';
+          sentCount++;
+        }
+      } else { status = 'opened'; }
+
+      sessionLogs.push({
+        action: 'extension_send',
+        recipient: phone,
+        status: status,
+        messageText: message,
+        clientMeta: { source: 'Extension', timestamp: Date.now() }
+      });
+
+      if (stopRequested) break;
+    }
+
+    if (token) await sendBatchLogs(token, sessionLogs);
+    const finalStatus = stopRequested ? 'Stopped' : 'Done!';
+    broadcast(finalStatus, stopRequested ? `Stopped at ${sentCount} messages.` : `Sent ${sentCount} messages successfully.`, sentCount, total);
+    chrome.runtime.sendMessage({ type: 'DONE', meta: finalStatus, sent: sentCount, total }).catch(() => { });
+
+  } catch (err) {
+    broadcast('Error', err.message, sentCount, dataset.length);
+  } finally {
+    if (keepAwake && chrome.power) chrome.power.releaseKeepAwake();
+    isRunning = false;
+    stopRequested = false;
+    startTime = null;
+    chrome.storage.local.set({ sheetwa_isRunning: false }).catch(() => { });
+  }
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg && msg.type === 'START_SENDING') {
-    const { dataset, options } = msg;
-    runSending(dataset || [], options || {}).then(ok => {
-      sendResponse({ ok });
-    });
-    return true;
+  if (msg.type === 'START_SENDING') {
+    if (isRunning) {
+      sendResponse({ ok: false });
+    } else {
+      runSending(msg.dataset || [], msg.options || {});
+      sendResponse({ ok: true });
+    }
+  } else if (msg.type === 'STOP_SENDING') {
+    stopRequested = true;
+    sendResponse({ ok: true });
+  } else if (msg.type === 'RESET_FORCE') {
+    isRunning = false;
+    stopRequested = false;
+    startTime = null;
+    sendResponse({ ok: true });
   }
+  return true;
 });
