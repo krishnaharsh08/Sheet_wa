@@ -7,122 +7,263 @@
   <title>SheetWA</title>
   <link rel="stylesheet" href="popup.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 
 <body>
   <header class="header">
     <div class="brand">
-      <div class="brand-icon">S</div>
-      <span>SheetWA</span>
+      <div class="brand-icon">
+        <i class="fab fa-whatsapp"></i>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">SheetWA</span>
+        <span class="brand-subtitle">WhatsApp Automation</span>
+      </div>
     </div>
-    <div id="user-controls" class="hidden" style="display: flex; gap: 8px; align-items: center;">
-      <button id="resetExtBtn" title="Reset Connection" class="btn btn-secondary btn-sm"
-        style="padding: 4px 8px;">Reset</button>
-      <button id="logoutBtn" class="btn btn-secondary btn-sm">Logout</button>
+    <div id="user-controls" class="hidden user-controls">
+      <button id="resetExtBtn" title="Reset Connection" class="btn-icon" data-tooltip="Reset">
+        <i class="fas fa-sync-alt"></i>
+      </button>
+      <button id="logoutBtn" class="btn-icon" data-tooltip="Logout">
+        <i class="fas fa-sign-out-alt"></i>
+      </button>
     </div>
   </header>
 
   <div class="container">
-    <div id="auth-section" class="card">
-      <h2 id="auth-title" class="section-title">Welcome Back</h2>
-      <div class="form-group hidden" id="nameGroup">
-        <label for="nameInput">Full Name</label>
-        <input type="text" id="nameInput" placeholder="John Doe">
+    <div id="auth-section" class="auth-container">
+      <div class="auth-header">
+        <div class="auth-icon">
+          <i class="fas fa-user-circle"></i>
+        </div>
+        <h2 id="auth-title" class="auth-title">Welcome Back</h2>
+        <p class="auth-subtitle">Sign in to continue</p>
       </div>
-      <div class="form-group">
-        <label for="emailInput">Email Address</label>
-        <input type="email" id="emailInput" placeholder="name@company.com">
-      </div>
-      <div class="form-group">
-        <label for="passwordInput">Password</label>
-        <input type="password" id="passwordInput" placeholder="••••••••">
-      </div>
-      <button id="authBtn" class="btn btn-primary mb-2">Sign In</button>
-      <div id="authError" class="text-error text-center"></div>
-      <div class="auth-footer">
-        <span id="switchText">Don't have an account?</span>
-        <a id="toggleAuth" class="link">Create one</a>
+      
+      <div class="card">
+        <div class="form-group hidden" id="nameGroup">
+          <label for="nameInput">
+            <i class="fas fa-user"></i>
+            Full Name
+          </label>
+          <input type="text" id="nameInput" placeholder="John Doe">
+        </div>
+        <div class="form-group">
+          <label for="emailInput">
+            <i class="fas fa-envelope"></i>
+            Email Address
+          </label>
+          <input type="email" id="emailInput" placeholder="name@company.com">
+        </div>
+        <div class="form-group">
+          <label for="passwordInput">
+            <i class="fas fa-lock"></i>
+            Password
+          </label>
+          <input type="password" id="passwordInput" placeholder="••••••••">
+        </div>
+        <button id="authBtn" class="btn btn-primary mb-2">
+          <i class="fas fa-sign-in-alt"></i>
+          <span>Sign In</span>
+        </button>
+        <div id="authError" class="alert alert-error hidden"></div>
+        <div class="auth-footer">
+          <span id="switchText">Don't have an account?</span>
+          <a id="toggleAuth" class="link">Create one</a>
+        </div>
       </div>
     </div>
 
     <div id="main-section" class="hidden">
       <div class="card">
-        <div class="section-title">1. Recipients (.csv)</div>
-        <div class="file-upload-wrapper">
+        <div class="section-header">
+          <i class="fas fa-users section-icon"></i>
+          <div>
+            <div class="section-title">Recipients</div>
+            <div class="section-subtitle">Upload CSV file with contacts</div>
+          </div>
+        </div>
+        <div class="file-upload-area">
           <label for="csvInput" class="file-input-label">
-            <span id="fileNameDisplay">Click to upload CSV</span>
+            <div class="file-upload-icon">
+              <i class="fas fa-cloud-upload-alt"></i>
+            </div>
+            <span id="fileNameDisplay" class="file-name-display">Click to upload CSV file</span>
+            <span class="file-hint">Supports .csv format</span>
           </label>
           <input id="csvInput" type="file" accept=".csv" style="display: none;">
         </div>
-        <div id="meta" class="meta-info"></div>
+        <div id="meta" class="meta-info hidden"></div>
       </div>
 
       <div class="card">
-        <div class="section-title">2. Message (supports {{vars}})</div>
-        <textarea id="template" placeholder="Hello {{name}}..."></textarea>
+        <div class="section-header">
+          <i class="fas fa-comment-dots section-icon"></i>
+          <div>
+            <div class="section-title">Message Template</div>
+            <div class="section-subtitle">Use {{variable}} for personalization</div>
+          </div>
+        </div>
+        <div class="textarea-wrapper">
+          <textarea id="template" placeholder="Hello {{name}}, &#10;&#10;Your personalized message here..."></textarea>
+          <div class="textarea-footer">
+            <span class="textarea-hint"><i class="fas fa-info-circle"></i> Supports: {{name}}, {{phone}}, {{email}}, etc.</span>
+          </div>
+        </div>
       </div>
 
       <div class="card">
-        <div class="section-title">3. Settings</div>
-        <div style="margin-bottom: 12px;">
-          <div style="display: flex; gap: 12px; margin-bottom: 8px;">
-            <label class="toggle-label"><input type="checkbox" id="autoSendChk" checked> Auto Send</label>
-            <label class="toggle-label"><input type="checkbox" id="keepAwakeChk"> Keep Awake</label>
+        <div class="section-header">
+          <i class="fas fa-cog section-icon"></i>
+          <div>
+            <div class="section-title">Campaign Settings</div>
+            <div class="section-subtitle">Configure delivery options</div>
           </div>
-
-          <div
-            style="background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 8px;">
-            <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-              <div style="flex: 1;">
-                <label style="font-size: 10px;">Min Delay (s)</label>
-                <input type="number" id="delayInput" value="3" min="0.5" step="0.5" style="padding: 4px;">
-              </div>
-              <div style="flex: 1;" id="maxDelayContainer" class="hidden">
-                <label style="font-size: 10px;">Max Delay (s)</label>
-                <input type="number" id="maxDelayInput" value="5" min="0.5" step="0.5" style="padding: 4px;">
-              </div>
-            </div>
-            <label class="toggle-label"><input type="checkbox" id="randomDelayChk"> Random Delay</label>
-          </div>
-
-          <div style="display: flex; flex-direction: column; gap: 6px;">
-            <label class="toggle-label"><input type="checkbox" id="autoPauseChk"> Auto-Pause Protection</label>
-            <div id="autoPauseSettings" class="hidden"
-              style="padding: 8px; background: #FFF7ED; border-radius: 4px; font-size: 11px;">
-              Pause for <input type="number" id="autoPauseDurationInput" value="5" style="width: 40px; padding: 2px;">
-              mins after
-              <input type="number" id="autoPauseAfterInput" value="40" style="width: 40px; padding: 2px;"> msgs.
-            </div>
-            <label class="toggle-label"><input type="checkbox" id="unsubscribeChk"> Unsubscribe link</label>
-            <label class="toggle-label"><input type="checkbox" id="timestampChk"> Timestamp</label>
-
-            <!-- Scheduled Start -->
-            <label class="toggle-label" style="margin-top: 4px; color: var(--primary-color);">
-              <input type="checkbox" id="scheduleChk"> Schedule Start Time
+        </div>
+        
+        <div class="settings-group">
+          <div class="toggle-row">
+            <label class="toggle-switch">
+              <input type="checkbox" id="autoSendChk" checked>
+              <span class="toggle-slider"></span>
             </label>
-            <div id="scheduleSettings" class="hidden"
-              style="padding: 8px; background: #EFF6FF; border-radius: 4px; margin-top: 4px;">
-              <label style="font-size: 10px; display: block; margin-bottom: 4px;">Start Date & Time</label>
-              <input type="datetime-local" id="scheduleTimeInput"
-                style="width: 100%; border: 1px solid #BFDBFE; padding: 4px; font-size: 12px; border-radius: 4px;">
+            <div class="toggle-info">
+              <span class="toggle-label-text">Auto Send</span>
+              <span class="toggle-desc">Automatically send messages</span>
+            </div>
+          </div>
+          
+          <div class="toggle-row">
+            <label class="toggle-switch">
+              <input type="checkbox" id="keepAwakeChk">
+              <span class="toggle-slider"></span>
+            </label>
+            <div class="toggle-info">
+              <span class="toggle-label-text">Keep Awake</span>
+              <span class="toggle-desc">Prevent system sleep</span>
             </div>
           </div>
         </div>
-        <div id="delayWarning" class="hidden text-error" style="margin-bottom: 8px; font-size: 10px;"></div>
-        <div style="display: flex; gap: 8px;">
-          <button id="startBtn" class="btn btn-primary" disabled>Start Campaign</button>
-          <button id="stopBtn" class="btn btn-secondary hidden"
-            style="border-color: var(--error-color); color: var(--error-color);">Stop</button>
+
+        <div class="settings-panel">
+          <div class="panel-header">
+            <i class="fas fa-clock"></i>
+            <span>Delay Settings</span>
+          </div>
+          <div class="delay-inputs">
+            <div class="input-group">
+              <label>Min Delay (s)</label>
+              <input type="number" id="delayInput" value="3" min="0.5" step="0.5">
+            </div>
+            <div class="input-group hidden" id="maxDelayContainer">
+              <label>Max Delay (s)</label>
+              <input type="number" id="maxDelayInput" value="5" min="0.5" step="0.5">
+            </div>
+          </div>
+          <div class="toggle-row-compact">
+            <label class="toggle-switch-sm">
+              <input type="checkbox" id="randomDelayChk">
+              <span class="toggle-slider-sm"></span>
+            </label>
+            <span class="toggle-label-text-sm">Random Delay</span>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="toggle-row">
+            <label class="toggle-switch">
+              <input type="checkbox" id="autoPauseChk">
+              <span class="toggle-slider"></span>
+            </label>
+            <div class="toggle-info">
+              <span class="toggle-label-text">Auto-Pause Protection</span>
+              <span class="toggle-desc">Pause after sending batches</span>
+            </div>
+          </div>
+          <div id="autoPauseSettings" class="hidden settings-nested">
+            <div class="pause-config">
+              <span>Pause for</span>
+              <input type="number" id="autoPauseDurationInput" value="5" class="inline-input">
+              <span>mins after</span>
+              <input type="number" id="autoPauseAfterInput" value="40" class="inline-input">
+              <span>messages</span>
+            </div>
+          </div>
+          
+          <div class="toggle-row">
+            <label class="toggle-switch">
+              <input type="checkbox" id="unsubscribeChk">
+              <span class="toggle-slider"></span>
+            </label>
+            <div class="toggle-info">
+              <span class="toggle-label-text">Unsubscribe Link</span>
+              <span class="toggle-desc">Add opt-out option</span>
+            </div>
+          </div>
+          
+          <div class="toggle-row">
+            <label class="toggle-switch">
+              <input type="checkbox" id="timestampChk">
+              <span class="toggle-slider"></span>
+            </label>
+            <div class="toggle-info">
+              <span class="toggle-label-text">Timestamp</span>
+              <span class="toggle-desc">Add time to messages</span>
+            </div>
+          </div>
+          
+          <div class="toggle-row">
+            <label class="toggle-switch">
+              <input type="checkbox" id="scheduleChk">
+              <span class="toggle-slider"></span>
+            </label>
+            <div class="toggle-info">
+              <span class="toggle-label-text">Schedule Campaign</span>
+              <span class="toggle-desc">Set start time</span>
+            </div>
+          </div>
+          <div id="scheduleSettings" class="hidden settings-nested">
+            <label class="schedule-label">
+              <i class="far fa-calendar-alt"></i>
+              Start Date & Time
+            </label>
+            <input type="datetime-local" id="scheduleTimeInput" class="schedule-input">
+          </div>
+        </div>
+        
+        <div id="delayWarning" class="alert alert-warning hidden"></div>
+        
+        <div class="action-buttons">
+          <button id="startBtn" class="btn btn-primary btn-large" disabled>
+            <i class="fas fa-rocket"></i>
+            <span>Start Campaign</span>
+          </button>
+          <button id="stopBtn" class="btn btn-danger hidden">
+            <i class="fas fa-stop"></i>
+            <span>Stop</span>
+          </button>
         </div>
       </div>
 
-      <div id="status-container" class="status-bar hidden">
-        <div style="display: flex; flex-direction: column; width: 100%;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <div id="status">Ready</div>
-            <div id="timer" style="font-size: 11px; font-weight: 600;">00:00:00</div>
+      <div id="status-container" class="status-container hidden">
+        <div class="status-card">
+          <div class="status-header">
+            <div class="status-indicator">
+              <div class="pulse-dot"></div>
+            </div>
+            <div class="status-text">
+              <div id="status" class="status-main">Ready</div>
+              <div id="counters" class="status-counters">Sent: 0 | Total: 0</div>
+            </div>
+            <div id="timer" class="status-timer">
+              <i class="far fa-clock"></i>
+              <span>00:00:00</span>
+            </div>
           </div>
-          <div id="counters" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Sent: 0 | Total: 0</div>
+          <div class="progress-bar">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
         </div>
       </div>
     </div>
