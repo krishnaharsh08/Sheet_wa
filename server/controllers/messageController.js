@@ -25,7 +25,9 @@ const queueSchema = Joi.object({
     .required()
 });
 
-exports.queueMessages = async (req, res) => {
+const asyncHandler = require('../utils/asyncHandler');
+
+exports.queueMessages = asyncHandler(async (req, res) => {
   const { error, value } = queueSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
   if (error) return res.status(400).json({ message: 'Validation failed', details: error.details.map(d => d.message) });
 
@@ -61,9 +63,9 @@ exports.queueMessages = async (req, res) => {
   }));
   const created = await Message.insertMany(docs);
   res.status(201).json({ count: created.length });
-};
+});
 
-exports.nextBatch = async (req, res) => {
+exports.nextBatch = asyncHandler(async (req, res) => {
   const userId = req.user._id || req.user.id;
   const limit = Math.min(parseInt(req.query.limit || '20', 10), 50);
 
@@ -88,9 +90,9 @@ exports.nextBatch = async (req, res) => {
     await Message.updateMany({ _id: { $in: ids } }, { $set: { status: 'processing' } });
   }
   res.json(items);
-};
+});
 
-exports.updateStatus = async (req, res) => {
+exports.updateStatus = asyncHandler(async (req, res) => {
   const userId = req.user._id || req.user.id;
   const { id } = req.params;
   const { status, error } = req.body;
@@ -115,9 +117,9 @@ exports.updateStatus = async (req, res) => {
   const doc = await Message.findOneAndUpdate({ _id: id, user: userId }, update, { new: true });
   if (!doc) return res.status(404).json({ message: 'Message not found' });
   res.json({ ok: true });
-};
+});
 
-exports.listByCampaign = async (req, res) => {
+exports.listByCampaign = asyncHandler(async (req, res) => {
   const userId = req.user._id || req.user.id;
   const { campaignId } = req.query;
 
@@ -133,4 +135,5 @@ exports.listByCampaign = async (req, res) => {
   if (campaignId) q.campaign = campaignId;
   const items = await Message.find(q).sort({ createdAt: -1 }).limit(200);
   res.json(items);
-};
+});
+

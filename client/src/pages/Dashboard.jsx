@@ -17,43 +17,43 @@ import {
     Zap
 } from 'lucide-react';
 
+import { API_URL } from '../config';
+
 const Dashboard = () => {
     const { user, logout, isExtensionInstalled } = useAuth();
     const [connection, setConnection] = useState(null);
     const [loading, setLoading] = useState(true);
     const [logs, setLogs] = useState([]);
     const [stats, setStats] = useState({
-        sentToday: 12,
+        sentToday: 0,
         failedToday: 0,
-        monthlyCount: 450
+        monthlyCount: 0
     });
 
     const fetchDashboardData = async () => {
         try {
-            const token = user?.token;
+            const token = user?.token || localStorage.getItem('token');
             if (!token) return;
             const headers = { Authorization: `Bearer ${token}` };
 
-            // Fetch Connection Status
-            const connRes = await fetch('http://localhost:5000/api/connection', { headers });
-            const connData = await connRes.json();
-            setConnection(connRes.ok ? connData : null);
+            // Promise.all for faster parallel loading
+            const [connRes, statsRes, logRes] = await Promise.all([
+                fetch(`${API_URL}/connection`, { headers }),
+                fetch(`${API_URL}/usage/stats`, { headers }),
+                fetch(`${API_URL}/usage/logs`, { headers })
+            ]);
 
-            // Fetch Stats
-            const statsRes = await fetch('http://localhost:5000/api/usage/stats', { headers });
+            if (connRes.ok) setConnection(await connRes.json());
             if (statsRes.ok) setStats(await statsRes.json());
+            if (logRes.ok) setLogs(await logRes.json());
 
-            // Fetch Logs
-            const logRes = await fetch('http://localhost:5000/api/usage/logs', { headers });
-            if (logRes.ok) {
-                setLogs(await logRes.json());
-            }
         } catch (error) {
-            console.error("Error fetching dashboard data", error);
+            console.error("Dashboard data fetch failed", error);
         } finally {
             setLoading(false);
         }
     };
+
 
     useEffect(() => {
         if (user) {
@@ -63,7 +63,7 @@ const Dashboard = () => {
 
     const handleSimulateScan = async () => {
         try {
-            await fetch('http://localhost:5000/api/connection/scan', {
+            await fetch(`${API_URL}/connection/scan`, {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${user.token}` }
             });

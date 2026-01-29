@@ -12,6 +12,8 @@ const els = {
   toggleAuth: document.getElementById('toggleAuth'),
   switchText: document.getElementById('switchText'),
   mainSection: document.getElementById('main-section'),
+  configView: document.getElementById('config-view'),
+  statusView: document.getElementById('status-view'),
   userControls: document.getElementById('user-controls'),
   logoutBtn: document.getElementById('logoutBtn'),
   resetExtBtn: document.getElementById('resetExtBtn'),
@@ -34,9 +36,6 @@ const els = {
   timestamp: document.getElementById('timestampChk'),
   keepAwake: document.getElementById('keepAwakeChk'),
   delayWarning: document.getElementById('delayWarning'),
-  schedule: document.getElementById('scheduleChk'),
-  scheduleSettings: document.getElementById('scheduleSettings'),
-  scheduleTime: document.getElementById('scheduleTimeInput'),
   counters: document.getElementById('counters'),
   stop: document.getElementById('stopBtn'),
   timer: document.getElementById('timer'),
@@ -59,7 +58,7 @@ function updateStatus(text, metaText = '', sent = 0, total = 0, elapsed = 0) {
   if (els.status) els.status.textContent = text || 'Ready';
   if (els.meta && metaText) els.meta.innerHTML = metaText;
   if (els.counters) {
-    els.counters.textContent = `Sent: ${sent} | Total: ${total}`;
+    els.counters.textContent = `${sent} / ${total} Messages Delivered`;
   }
   if (els.timer) {
     const timerSpan = els.timer.querySelector('span');
@@ -75,52 +74,62 @@ function updateStatus(text, metaText = '', sent = 0, total = 0, elapsed = 0) {
   if (progressFill && total > 0) {
     const percentage = Math.min((sent / total) * 100, 100);
     progressFill.style.width = percentage + '%';
-    
+
     // Add completion animation when reaching 100%
     if (percentage === 100) {
-      progressFill.style.background = 'linear-gradient(90deg, #10B981 0%, #059669 100%)';
+      progressFill.style.background = 'var(--success)';
     } else {
-      progressFill.style.background = 'linear-gradient(90deg, #4ADE80 0%, #22C55E 100%)';
+      progressFill.style.background = 'var(--success)';
     }
   } else if (progressFill) {
     progressFill.style.width = '0%';
   }
 
-  const container = document.getElementById('status-container');
-  if (container) {
-    if (text && text !== 'Ready') {
-      container.classList.remove('hidden');
-    } else {
-      container.classList.add('hidden');
-    }
-  }
-
-  const isActuallyRunning = text && !['Ready', 'Done', 'Error', 'Stopped', 'Complete'].includes(text) && !text.includes('Done');
+  const inactiveStates = ['Ready', 'Done', 'Error', 'Stopped', 'Complete', 'Loaded'];
+  const isActuallyRunning = text && !inactiveStates.includes(text) && !text.includes('Done');
   const isAutoPausing = text === 'Auto-Pausing';
   const isCampaignActive = isActuallyRunning || isAutoPausing;
 
+  if (isCampaignActive) {
+    els.configView?.classList.add('hidden');
+    els.statusView?.classList.remove('hidden');
+  } else {
+    els.configView?.classList.remove('hidden');
+    // For states like Loaded, Error, Stopped, we show the status view if there is specific info to show
+    if (text === 'Ready' || !text) {
+      els.statusView?.classList.add('hidden');
+    } else {
+      els.statusView?.classList.remove('hidden');
+    }
+  }
+
+
   // Show/hide stop button and update start button
   if (isCampaignActive) {
-    els.stop?.classList.remove('hidden');
     els.start.disabled = true;
-    els.start.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Running...</span>';
+    els.start.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Active...</span>';
   } else {
-    els.stop?.classList.add('hidden');
     els.start.disabled = (dataset.length === 0);
-    els.start.innerHTML = '<i class="fas fa-rocket"></i><span>Start Campaign</span>';
+    els.start.innerHTML = '<i class="fas fa-paper-plane"></i><span>Initialize Campaign</span>';
   }
 
   // Update status card styling based on state
   const statusCard = document.querySelector('.status-card');
-  if (statusCard) {
+  const pulseDot = document.querySelector('.pulse-dot');
+
+  if (statusCard && pulseDot) {
     if (text === 'Complete' || text === 'Done') {
-      statusCard.style.background = 'linear-gradient(135deg, #10B981 0%, #059669 100%)';
+      pulseDot.style.background = 'var(--success)';
+      statusCard.style.borderColor = 'var(--success)';
     } else if (text === 'Error' || text === 'Stopped') {
-      statusCard.style.background = 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)';
+      pulseDot.style.background = 'var(--error)';
+      statusCard.style.borderColor = 'var(--error)';
     } else if (isAutoPausing) {
-      statusCard.style.background = 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)';
-    } else {
-      statusCard.style.background = 'linear-gradient(135deg, #667EEA 0%, #764BA2 100%)';
+      pulseDot.style.background = 'var(--warning)';
+      statusCard.style.borderColor = 'var(--warning)';
+    } else if (isCampaignActive) {
+      pulseDot.style.background = 'var(--success)';
+      statusCard.style.borderColor = 'var(--primary)';
     }
   }
 }
@@ -133,7 +142,7 @@ chrome.runtime.onMessage.addListener((msg) => {
     updateStatus('Complete', `<i class="fas fa-check-circle"></i> Campaign completed successfully!`, msg.sent, msg.total, msg.elapsed);
     isSending = false;
     els.start.disabled = false;
-    
+
     // Show completion notification
     setTimeout(() => {
       const statusContainer = document.getElementById('status-container');
@@ -152,9 +161,15 @@ chrome.runtime.onMessage.addListener((msg) => {
 function parseCSV(text) {
   const lines = text.split(/\r?\n/).filter(line => line.trim());
   if (lines.length < 2) return [];
-  const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+
+  let delimiter = ',';
+  if (lines[0].includes(';') && !lines[0].includes(',')) {
+    delimiter = ';';
+  }
+
+  const headers = lines[0].split(delimiter).map(h => h.trim().toLowerCase());
   return lines.slice(1).map(line => {
-    const values = line.split(',').map(v => v.trim());
+    const values = line.split(delimiter).map(v => v.trim());
     const obj = {};
     headers.forEach((h, i) => obj[h] = values[i] || '');
     return obj;
@@ -179,13 +194,13 @@ async function startSending() {
 
   isSending = true;
   els.start.disabled = true;
-  
+
   // Show status container immediately and update progress
   const statusContainer = document.getElementById('status-container');
   if (statusContainer) {
     statusContainer.classList.remove('hidden');
   }
-  
+
   updateStatus('Initializing...', `<i class="fas fa-cog fa-spin"></i> Preparing to send ${dataset.length} messages`, 0, dataset.length, 0);
 
   // Safe Options Collection
@@ -201,9 +216,7 @@ async function startSending() {
     autoPauseDurationMinutes: parseInt(els.autoPauseDuration?.value || '5', 10),
     unsubscribe: els.unsubscribe.checked,
     timestamp: els.timestamp.checked,
-    keepAwake: els.keepAwake.checked,
-    schedule: els.schedule.checked,
-    scheduledTime: els.schedule.checked ? els.scheduleTime.value : null
+    keepAwake: els.keepAwake.checked
   };
 
   chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
@@ -215,13 +228,20 @@ async function startSending() {
         updateStatus('Error', '<i class="fas fa-exclamation-triangle"></i> Could not reach extension', 0, dataset.length, 0);
         isSending = false;
         els.start.disabled = false;
-      } else {
+      }
+    });
+  });
+}
+
+els.start?.addEventListener('click', startSending);
+
+els.stop?.addEventListener('click', () => {
   // Show immediate feedback
   els.stop.disabled = true;
   els.stop.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Stopping...</span>';
-  
+
   updateStatus('Stopping...', '<i class="fas fa-stop-circle"></i> Terminating campaign...', 0, dataset.length, 0);
-  
+
   chrome.runtime.sendMessage({ type: 'STOP_SENDING' }, (resp) => {
     if (resp?.ok) {
       updateStatus('Stopped', '<i class="fas fa-hand-paper"></i> Campaign stopped by user', 0, dataset.length, 0);
@@ -229,28 +249,40 @@ async function startSending() {
     } else {
       updateStatus('Error', '<i class="fas fa-exclamation-triangle"></i> Failed to stop campaign', 0, dataset.length, 0);
     }
-    
+
     // Reset stop button
     els.stop.disabled = false;
     els.stop.innerHTML = '<i class="fas fa-stop"></i><span>Stop</span>';
-}
-
-els.start?.addEventListener('click', startSending);
-
-els.stop?.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'STOP_SENDING' }, (resp) => {
-    if (resp?.ok) {
-      updateStatus('Stopping...');
-    }
   });
 });
 
 els.resetExtBtn?.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'RESET_FORCE' }, () => {
-    updateStatus('Ready', 'State forced reset.');
-    isSending = false;
-    els.start.disabled = (dataset.length === 0);
-  });
+  if (confirm('Reset all campaign settings and clear recipients?')) {
+    chrome.runtime.sendMessage({ type: 'RESET_FORCE' }, () => {
+      // Clear local data
+      dataset = [];
+      isSending = false;
+
+      // Reset UI elements
+      if (els.template) els.template.value = '';
+      if (els.fileNameDisplay) els.fileNameDisplay.textContent = 'Upload CSV Dataset';
+      if (els.meta) {
+        els.meta.textContent = '';
+        els.meta.classList.add('hidden');
+      }
+      if (els.input) els.input.value = ''; // Clear file input reference
+
+      // Refresh Status
+      updateStatus('Ready', '');
+
+      // Force UI back to config view
+      els.statusView?.classList.add('hidden');
+      els.configView?.classList.remove('hidden');
+
+      // Ensure start button reflects empty dataset
+      els.start.disabled = true;
+    });
+  }
 });
 
 // Auth Toggle logic
@@ -268,6 +300,9 @@ function updateAuthUI() {
     els.switchText.textContent = "Don't have an account?";
     els.toggleAuth.textContent = 'Create one';
   }
+  // Clear any previous errors
+  els.authError.textContent = '';
+  els.authError.classList.add('hidden');
 }
 
 els.toggleAuth?.addEventListener('click', () => {
@@ -280,7 +315,9 @@ els.authBtn?.addEventListener('click', async () => {
   const password = els.passwordInput.value;
   const name = els.nameInput.value;
 
+  els.authError.classList.add('hidden');
   els.authBtn.disabled = true;
+
   try {
     const path = isRegisterMode ? '/auth/register' : '/auth/login';
     const res = await fetch(`${API_URL}${path}`, {
@@ -298,6 +335,7 @@ els.authBtn?.addEventListener('click', async () => {
     els.userControls.classList.remove('hidden');
   } catch (err) {
     els.authError.textContent = err.message;
+    els.authError.classList.remove('hidden');
   } finally {
     els.authBtn.disabled = false;
   }
@@ -318,7 +356,6 @@ chrome.storage.local.get(['sheetwa_token', 'sheetwa_status', 'sheetwa_meta', 'sh
     els.mainSection.classList.remove('hidden');
     els.userControls.classList.remove('hidden');
   } else {
-    // Show auth section if no token
     els.authSection.classList.remove('hidden');
     els.mainSection.classList.add('hidden');
     els.userControls.classList.add('hidden');
@@ -331,16 +368,8 @@ chrome.storage.local.get(['sheetwa_token', 'sheetwa_status', 'sheetwa_meta', 'sh
   checkDelay();
 });
 
-// Initialize UI immediately if chrome.storage is not available
-if (!els.authSection || !els.mainSection) {
-  console.error('DOM elements not found');
-} else {
-  // Show auth section by default
-  els.authSection.classList.remove('hidden');
-  els.mainSection.classList.add('hidden');
-  els.userControls.classList.add('hidden');
-  updateAuthUI();
-}
+// Initialize UI immediately
+updateAuthUI();
 
 els.randomDelay?.addEventListener('change', () => {
   els.maxDelayContainer.classList.toggle('hidden', !els.randomDelay.checked);
@@ -390,6 +419,3 @@ els.autoPause?.addEventListener('change', () => {
   els.autoPauseSettings.classList.toggle('hidden', !els.autoPause.checked);
 });
 
-els.schedule?.addEventListener('change', () => {
-  els.scheduleSettings.classList.toggle('hidden', !els.schedule.checked);
-});

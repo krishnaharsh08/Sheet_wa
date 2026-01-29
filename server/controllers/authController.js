@@ -6,6 +6,8 @@ const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
 const Joi = require('joi');
 
+const asyncHandler = require('../utils/asyncHandler');
+
 const generateToken = (id) => {
     const expiresIn = process.env.JWT_EXPIRES_IN || '1h';
     return jwt.sign({ id }, process.env.JWT_SECRET, {
@@ -32,7 +34,7 @@ const loginSchema = Joi.object({
     password: Joi.string().min(8).max(128).required(),
 });
 
-exports.registerUser = async (req, res) => {
+exports.registerUser = asyncHandler(async (req, res) => {
     // Validate input
     const { error, value } = registerSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
     if (error) {
@@ -60,37 +62,32 @@ exports.registerUser = async (req, res) => {
         });
     }
 
-    try {
-        const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ email });
 
-        if (userExists) {
-            return res.status(400).json({ message: 'User already exists' });
-        }
-
-        const user = await User.create({
-            name,
-            email,
-            password,
-        });
-
-        if (user) {
-            res.status(201).json({
-                _id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role,
-                token: generateToken(user._id),
-            });
-        } else {
-            res.status(400).json({ message: 'Invalid user data' });
-        }
-    } catch (error) {
-        console.error('registerUser error:', error);
-        res.status(500).json({ message: 'Server error' });
+    if (userExists) {
+        return res.status(400).json({ message: 'User already exists' });
     }
-};
 
-exports.loginUser = async (req, res) => {
+    const user = await User.create({
+        name,
+        email,
+        password,
+    });
+
+    if (user) {
+        res.status(201).json({
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            token: generateToken(user._id),
+        });
+    } else {
+        res.status(400).json({ message: 'Invalid user data' });
+    }
+});
+
+exports.loginUser = asyncHandler(async (req, res) => {
     // Validate input
     const { error, value } = loginSchema.validate(req.body, { abortEarly: false, stripUnknown: true });
     if (error) {
@@ -114,22 +111,18 @@ exports.loginUser = async (req, res) => {
         return res.status(401).json({ message: 'Invalid email or password' });
     }
 
-    try {
-        const user = await User.findOne({ email });
+    const user = await User.findOne({ email });
 
-        if (user && (await user.matchPassword(password))) {
-            res.json({
-                _id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role,
-                token: generateToken(user._id),
-            });
-        } else {
-            res.status(401).json({ message: 'Invalid email or password' });
-        }
-    } catch (error) {
-        console.error('loginUser error:', error);
-        res.status(500).json({ message: 'Server error' });
+    if (user && (await user.matchPassword(password))) {
+        res.json({
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            token: generateToken(user._id),
+        });
+    } else {
+        res.status(401).json({ message: 'Invalid email or password' });
     }
-};
+});
+

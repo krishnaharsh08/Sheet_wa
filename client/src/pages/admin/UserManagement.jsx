@@ -5,6 +5,8 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import styles from './UserManagement.module.css';
 
+import { API_URL } from '../../config';
+
 export default function UserManagement() {
     const { user } = useAuth();
     const [users, setUsers] = useState([]);
@@ -17,7 +19,7 @@ export default function UserManagement() {
         try {
             setLoading(true);
             const token = user?.token || localStorage.getItem('token');
-            const res = await fetch(`http://localhost:5000/api/admin/users?pageNumber=${page}`, {
+            const res = await fetch(`${API_URL}/admin/users?pageNumber=${page}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             const data = await res.json();
@@ -33,6 +35,7 @@ export default function UserManagement() {
         }
     };
 
+
     useEffect(() => {
         fetchUsers();
     }, [page, user]);
@@ -42,7 +45,7 @@ export default function UserManagement() {
 
         try {
             const token = user?.token || localStorage.getItem('token');
-            const res = await fetch(`http://localhost:5000/api/admin/users/${userId}/status`, {
+            const res = await fetch(`${API_URL}/admin/users/${userId}/status`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
@@ -63,7 +66,7 @@ export default function UserManagement() {
 
         try {
             const token = user?.token || localStorage.getItem('token');
-            const res = await fetch(`http://localhost:5000/api/admin/users/${userId}`, {
+            const res = await fetch(`${API_URL}/admin/users/${userId}`, {
                 method: 'DELETE',
                 headers: { 'Authorization': `Bearer ${token}` }
             });

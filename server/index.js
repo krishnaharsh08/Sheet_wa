@@ -3,14 +3,34 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
 
+const rateLimit = require('express-rate-limit');
+const errorHandler = require('./middleware/errorHandler');
+
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
+// Security: Headers and CORS
 app.use(require('helmet')());
-app.use(express.json());
+app.use(cors({
+    origin: process.env.NODE_ENV === 'production'
+        ? process.env.ALLOWED_ORIGINS?.split(',')
+        : true,
+    credentials: true
+}));
+
+app.use(express.json({ limit: '10kb' })); // Body limit to prevent large payload attacks
+
+// Rate Limiting
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100, // Limit each IP to 100 requests per windowMs
+    message: { message: 'Too many requests from this IP, please try again after 15 minutes' },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+app.use('/api/', limiter);
 
 // Basic Route
 app.get('/', (req, res) => {
@@ -28,10 +48,11 @@ app.use('/api/auth', authRoutes);
 app.use('/api/connection', connectionRoutes);
 app.use('/api', messageRoutes);
 app.use('/api', usageRoutes);
-app.use('/api', usageRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/admin', require('./routes/adminRoutes'));
 
+// Centralized Error Handling
+app.use(errorHandler);
 
 // Fail fast if critical secrets are missing
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.trim().length < 16) {
@@ -45,25 +66,40 @@ if (process.env.NODE_ENV === 'production' && process.env.USE_MOCK === 'true') {
     process.exit(1);
 }
 
-mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/sheetwa_clone')
-    .then(() => {
-        console.log('MongoDB connected');
-        // If connection succeeds, ensure mock mode is off unless explicitly set
-        if (typeof process.env.USE_MOCK === 'undefined') {
-            process.env.USE_MOCK = 'false';
+const connectDB = async () => {
+    try {
+        await mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/sheetwa_clone');
+        console.log('MongoDB connected successfully');
+    } catch (err) {
+        console.error('MongoDB connection error:', err.message);
+        if (process.env.NODE_ENV === 'production') {
+            process.exit(1);
         }
-    })
-    .catch(err => {
-        console.log('---------------------------------------------------');
-        console.log('MongoDB connection failed. Switching to MOCK MODE.');
-        console.log('App will work, but data resets on restart.');
-        console.log('---------------------------------------------------');
-        // Enable mock mode only if not explicitly disabled
-        if (process.env.USE_MOCK !== 'false') {
-            process.env.USE_MOCK = 'true';
-        }
-    });
+        console.log('Falling back to MOCK MODE for development');
+        process.env.USE_MOCK = 'true';
+    }
+};
 
-app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+connectDB();
+
+const server = app.listen(PORT, () => {
+    console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
 });
+
+// Graceful Shutdown Handling
+process.on('SIGTERM', () => {
+    console.log('SIGTERM received. Shutting down gracefully...');
+    server.close(() => {
+        mongoose.connection.close(false, () => {
+            console.log('Process terminated.');
+            process.exit(0);
+        });
+    });
+});
+
+process.on('unhandledRejection', (err) => {
+    console.log(`Error: ${err.message}`);
+    // Close server & exit process
+    server.close(() => process.exit(1));
+});
+

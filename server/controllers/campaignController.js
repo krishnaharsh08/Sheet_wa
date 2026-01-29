@@ -3,22 +3,20 @@ const mongoose = require('mongoose');
 const { campaigns, messages } = require('../utils/mockData');
 const { v4: uuidv4 } = require('uuid');
 
-exports.getCampaigns = async (req, res) => {
+const asyncHandler = require('../utils/asyncHandler');
+
+exports.getCampaigns = asyncHandler(async (req, res) => {
     // Mock Mode
     if (mongoose.connection.readyState !== 1) {
         const userCampaigns = campaigns.filter(c => c.user === req.user._id);
         return res.json(userCampaigns);
     }
 
-    try {
-        const campaigns = await Campaign.find({ user: req.user._id }).sort({ createdAt: -1 });
-        res.json(campaigns);
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-};
+    const campaignsList = await Campaign.find({ user: req.user._id }).sort({ createdAt: -1 });
+    res.json(campaignsList);
+});
 
-exports.createCampaign = async (req, res) => {
+exports.createCampaign = asyncHandler(async (req, res) => {
     const { name, sheetUrl, messageTemplate } = req.body;
 
     // Mock Mode
@@ -39,22 +37,18 @@ exports.createCampaign = async (req, res) => {
         return res.status(201).json(newCampaign);
     }
 
-    try {
-        const campaign = new Campaign({
-            user: req.user._id,
-            name,
-            sheetUrl,
-            messageTemplate,
-        });
+    const campaign = new Campaign({
+        user: req.user._id,
+        name,
+        sheetUrl,
+        messageTemplate,
+    });
 
-        const createdCampaign = await campaign.save();
-        res.status(201).json(createdCampaign);
-    } catch (error) {
-        res.status(400).json({ message: error.message });
-    }
-};
+    const createdCampaign = await campaign.save();
+    res.status(201).json(createdCampaign);
+});
 
-exports.getCampaignById = async (req, res) => {
+exports.getCampaignById = asyncHandler(async (req, res) => {
     // Mock Mode
     if (mongoose.connection.readyState !== 1) {
         const campaign = campaigns.find(c => c._id === req.params.id);
@@ -62,19 +56,15 @@ exports.getCampaignById = async (req, res) => {
         return res.status(404).json({ message: 'Campaign not found' });
     }
 
-    try {
-        const campaign = await Campaign.findById(req.params.id);
-        if (campaign && campaign.user.toString() === req.user._id.toString()) {
-            res.json(campaign);
-        } else {
-            res.status(404).json({ message: 'Campaign not found' });
-        }
-    } catch (error) {
+    const campaign = await Campaign.findById(req.params.id);
+    if (campaign && campaign.user.toString() === req.user._id.toString()) {
+        res.json(campaign);
+    } else {
         res.status(404).json({ message: 'Campaign not found' });
     }
-};
+});
 
-exports.updateCampaign = async (req, res) => {
+exports.updateCampaign = asyncHandler(async (req, res) => {
     const { name, sheetUrl, messageTemplate, status } = req.body;
 
     // Mock Mode
@@ -90,31 +80,23 @@ exports.updateCampaign = async (req, res) => {
         return res.status(404).json({ message: 'Campaign not found' });
     }
 
-    try {
-        const campaign = await Campaign.findById(req.params.id);
+    const campaign = await Campaign.findById(req.params.id);
 
-        if (campaign && campaign.user.toString() === req.user._id.toString()) {
-            campaign.name = name || campaign.name;
-            campaign.sheetUrl = sheetUrl || campaign.sheetUrl;
-            campaign.messageTemplate = messageTemplate || campaign.messageTemplate;
-            campaign.status = status || campaign.status;
+    if (campaign && campaign.user.toString() === req.user._id.toString()) {
+        campaign.name = name || campaign.name;
+        campaign.sheetUrl = sheetUrl || campaign.sheetUrl;
+        campaign.messageTemplate = messageTemplate || campaign.messageTemplate;
+        campaign.status = status || campaign.status;
 
-            const updatedCampaign = await campaign.save();
-            res.json(updatedCampaign);
-        } else {
-            res.status(404).json({ message: 'Campaign not found' });
-        }
-    } catch (error) {
+        const updatedCampaign = await campaign.save();
+        res.json(updatedCampaign);
+    } else {
         res.status(404).json({ message: 'Campaign not found' });
     }
-};
+});
 
-exports.logCampaignMessage = async (req, res) => {
+exports.logCampaignMessage = asyncHandler(async (req, res) => {
     const { phone, status, message, timestamp } = req.body;
-
-    // Store in mock messages or DB
-    // For now, we just push to mock messages array in memory
-    // In a real app, you'd save a MessageLog document
 
     if (mongoose.connection.readyState !== 1) {
         // Mock Mode
@@ -126,18 +108,14 @@ exports.logCampaignMessage = async (req, res) => {
             message,
             timestamp: timestamp || new Date()
         });
-        console.log(`[Mock Log] Message to ${phone}: ${status}`);
         return res.json({ success: true });
     }
 
-    // Real DB Implementation (Optional for this step if user is using mock)
-    // Here we would create a MessageLog model. 
-    // For now, let's just log to console.
-    console.log(`[DB Log] Message to ${phone}: ${status}`);
+    // Real DB Implementation would go here
     res.json({ success: true });
-};
+});
 
-exports.getCampaignLogs = async (req, res) => {
+exports.getCampaignLogs = asyncHandler(async (req, res) => {
     // Mock Mode
     if (mongoose.connection.readyState !== 1) {
         const userMessages = messages.filter(m => m.user === req.user._id).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
@@ -145,4 +123,5 @@ exports.getCampaignLogs = async (req, res) => {
     }
     // Real DB - unimplemented for now, returning empty
     res.json([]);
-};
+});
+

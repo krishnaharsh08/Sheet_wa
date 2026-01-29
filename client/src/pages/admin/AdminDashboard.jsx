@@ -7,6 +7,8 @@ import { Users, Send, AlertTriangle, Activity } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import styles from './AdminDashboard.module.css';
 
+import { API_URL } from '../../config';
+
 export default function AdminDashboard() {
     const { user } = useAuth();
     const [stats, setStats] = useState(null);
@@ -16,7 +18,7 @@ export default function AdminDashboard() {
         const fetchStats = async () => {
             try {
                 const token = user?.token || localStorage.getItem('token');
-                const res = await fetch('http://localhost:5000/api/admin/dashboard', {
+                const res = await fetch(`${API_URL}/admin/dashboard`, {
                     headers: {
                         'Authorization': `Bearer ${token}`
                     }
@@ -34,6 +36,7 @@ export default function AdminDashboard() {
 
         fetchStats();
     }, [user]);
+
 
     if (loading) {
         return <div className="flex h-full items-center justify-center">Loading stats...</div>;

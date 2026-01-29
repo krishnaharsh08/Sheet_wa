@@ -175,31 +175,14 @@ async function runSending(dataset, options) {
   const {
     tpl, token, delayMs, auto, randomDelay, maxDelayMs,
     unsubscribe, timestamp, keepAwake, tabId: prefTabId,
-    schedule, scheduledTime,
     autoPause, autoPauseAfter, autoPauseDurationMinutes
   } = options;
 
   try {
-    // 1. Handle Scheduling
-    if (schedule && scheduledTime) {
-      const targetDate = new Date(scheduledTime);
-      const now = new Date();
-      const waitTime = targetDate.getTime() - now.getTime();
-
-      if (waitTime > 0) {
-        broadcast('Scheduled', `Starting at ${targetDate.toLocaleTimeString()}`, 0, dataset.length);
-        console.log(`SheetWA: Scheduling campaign for ${targetDate.toString()} (Waiting ${Math.floor(waitTime / 1000)}s)`);
-        if (await interruptibleDelay(waitTime)) {
-          isRunning = false;
-          broadcast('Stopped', 'Schedule cancelled.', 0, dataset.length);
-          return;
-        }
-      }
-    }
-
     if (keepAwake && chrome.power) chrome.power.requestKeepAwake('display');
 
     let tabId = prefTabId || await getActiveTabId();
+
     if (!tabId) {
       broadcast('Error', 'No Tab Found. Click WhatsApp Tab first.', 0, dataset.length);
       return;

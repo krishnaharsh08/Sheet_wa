@@ -5,19 +5,22 @@ import Footer from '../components/Footer';
 import { RefreshCw, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
+import { API_URL } from '../config';
+
 const MessageReports = () => {
     const { user } = useAuth();
     const [reports, setReports] = useState([]);
     const [loading, setLoading] = useState(true);
 
     const fetchReports = async () => {
-        if (!user || !user.token) return;
+        const token = user?.token || localStorage.getItem('token');
+        if (!token) return;
 
         try {
             setLoading(true);
-            const response = await fetch('http://localhost:5000/api/usage/logs', {
+            const response = await fetch(`${API_URL}/usage/logs`, {
                 headers: {
-                    'Authorization': `Bearer ${user.token}`
+                    'Authorization': `Bearer ${token}`
                 }
             });
 
@@ -31,6 +34,7 @@ const MessageReports = () => {
             setLoading(false);
         }
     };
+
 
     useEffect(() => {
         fetchReports();
