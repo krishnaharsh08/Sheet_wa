@@ -39,12 +39,19 @@ const els = {
   counters: document.getElementById('counters'),
   stop: document.getElementById('stopBtn'),
   timer: document.getElementById('timer'),
+  helpBtn: document.getElementById('helpBtn'),
+  helpModal: document.getElementById('helpModal'),
+  closeHelpBtn: document.getElementById('closeHelpBtn'),
+  understandsBtn: document.getElementById('understandsBtn'),
+  statusMeta: document.getElementById('status-meta'),
 };
 
 let dataset = [];
 let isSending = false;
 let authToken = null;
 let isRegisterMode = false;
+let pauseResumeAt = null;
+let countdownInterval = null;
 
 function formatTime(seconds) {
   if (!seconds || seconds < 0) return '00:00:00';
@@ -54,9 +61,17 @@ function formatTime(seconds) {
   return `${h}:${m}:${s}`;
 }
 
-function updateStatus(text, metaText = '', sent = 0, total = 0, elapsed = 0) {
+function updateStatus(text, metaText = '', sent = 0, total = 0, elapsed = 0, resumeAt = null) {
   if (els.status) els.status.textContent = text || 'Ready';
-  if (els.meta && metaText) els.meta.innerHTML = metaText;
+
+  if (text === 'Auto-Pausing' && (resumeAt || pauseResumeAt)) {
+    if (resumeAt) pauseResumeAt = resumeAt;
+    startPauseCountdown();
+  } else if (text !== 'Auto-Pausing') {
+    stopPauseCountdown();
+  }
+
+  if (els.meta && metaText && text !== 'Auto-Pausing') els.meta.innerHTML = metaText;
   if (els.counters) {
     els.counters.textContent = `${sent} / ${total} Messages Delivered`;
   }
@@ -137,7 +152,7 @@ function updateStatus(text, metaText = '', sent = 0, total = 0, elapsed = 0) {
 // Global Message Listener - Enhanced for better progress tracking
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg.type === 'STATUS') {
-    updateStatus(msg.status, msg.meta, msg.sent, msg.total, msg.elapsed);
+    updateStatus(msg.status, msg.meta, msg.sent, msg.total, msg.elapsed, msg.resumeAt);
   } else if (msg.type === 'DONE') {
     updateStatus('Complete', `<i class="fas fa-check-circle"></i> Campaign completed successfully!`, msg.sent, msg.total, msg.elapsed);
     isSending = false;
@@ -329,7 +344,19 @@ els.authBtn?.addEventListener('click', async () => {
     if (!res.ok) throw new Error(data.message || 'Auth Failed');
 
     authToken = data.token;
-    chrome.storage.local.set({ sheetwa_token: authToken });
+    // Clear any stale campaign data on successful login
+    chrome.storage.local.set({
+      sheetwa_token: authToken,
+      sheetwa_status: 'Ready',
+      sheetwa_meta: '',
+      sheetwa_sent: 0,
+      sheetwa_total: 0,
+      sheetwa_isRunning: false
+    });
+
+    // Reset UI to Ready state
+    updateStatus('Ready', '');
+
     els.authSection.classList.add('hidden');
     els.mainSection.classList.remove('hidden');
     els.userControls.classList.remove('hidden');
@@ -342,10 +369,20 @@ els.authBtn?.addEventListener('click', async () => {
 });
 
 els.logoutBtn?.addEventListener('click', () => {
-  chrome.storage.local.remove('sheetwa_token');
+  chrome.storage.local.remove([
+    'sheetwa_token',
+    'sheetwa_status',
+    'sheetwa_meta',
+    'sheetwa_sent',
+    'sheetwa_total',
+    'sheetwa_startTime',
+    'sheetwa_isRunning'
+  ]);
   els.mainSection.classList.add('hidden');
   els.authSection.classList.remove('hidden');
   els.userControls.classList.add('hidden');
+  // Reset UI state
+  updateStatus('Ready', '');
 });
 
 // Initialization
@@ -361,12 +398,49 @@ chrome.storage.local.get(['sheetwa_token', 'sheetwa_status', 'sheetwa_meta', 'sh
     els.userControls.classList.add('hidden');
   }
 
-  if (res.sheetwa_status) {
-    const elapsed = res.sheetwa_startTime ? Math.floor((Date.now() - res.sheetwa_startTime) / 1000) : 0;
-    updateStatus(res.sheetwa_status, res.sheetwa_meta, res.sheetwa_sent || 0, res.sheetwa_total || 0, elapsed);
+  if (res.sheetwa_status && res.sheetwa_status !== 'Ready') {
+    let elapsed = res.sheetwa_elapsed || 0;
+    if (res.sheetwa_isRunning && res.sheetwa_startTime) {
+      elapsed = Math.floor((Date.now() - res.sheetwa_startTime) / 1000);
+    }
+    pauseResumeAt = res.sheetwa_pause_resume_at;
+    updateStatus(res.sheetwa_status, res.sheetwa_meta, res.sheetwa_sent || 0, res.sheetwa_total || 0, elapsed, res.sheetwa_pause_resume_at);
+  } else {
+    updateStatus('Ready', '');
   }
   checkDelay();
 });
+
+function startPauseCountdown() {
+  if (countdownInterval) clearInterval(countdownInterval);
+  const update = () => {
+    const remaining = Math.max(0, Math.floor((pauseResumeAt - Date.now()) / 1000));
+    if (remaining <= 0) {
+      stopPauseCountdown();
+      return;
+    }
+    const mins = Math.floor(remaining / 60);
+    const secs = remaining % 60;
+    if (els.statusMeta) {
+      els.statusMeta.innerHTML = `<i class="fas fa-hourglass-half"></i> Resuming in ${mins}:${secs.toString().padStart(2, '0')}`;
+      els.statusMeta.classList.remove('hidden');
+    }
+  };
+  update();
+  countdownInterval = setInterval(update, 1000);
+}
+
+function stopPauseCountdown() {
+  if (countdownInterval) {
+    clearInterval(countdownInterval);
+    countdownInterval = null;
+  }
+  pauseResumeAt = null;
+  if (els.statusMeta) {
+    els.statusMeta.classList.add('hidden');
+    els.statusMeta.innerHTML = '';
+  }
+}
 
 // Initialize UI immediately
 updateAuthUI();
@@ -417,5 +491,29 @@ els.maxDelay?.addEventListener('input', checkDelay);
 
 els.autoPause?.addEventListener('change', () => {
   els.autoPauseSettings.classList.toggle('hidden', !els.autoPause.checked);
+});
+
+// Help Modal Logic
+const helpBtn = document.getElementById('helpBtn');
+const helpModal = document.getElementById('helpModal');
+const closeHelpBtn = document.getElementById('closeHelpBtn');
+const understandsBtn = document.getElementById('understandsBtn');
+
+helpBtn?.addEventListener('click', () => {
+  helpModal?.classList.remove('hidden');
+});
+
+closeHelpBtn?.addEventListener('click', () => {
+  helpModal?.classList.add('hidden');
+});
+
+understandsBtn?.addEventListener('click', () => {
+  helpModal?.classList.add('hidden');
+});
+
+helpModal?.addEventListener('click', (e) => {
+  if (e.target === helpModal) {
+    helpModal.classList.add('hidden');
+  }
 });
 

@@ -22,6 +22,9 @@
       </div>
     </div>
     <div id="user-controls" class="hidden user-controls">
+      <button id="helpBtn" title="Ban Prevention Tips" class="btn-icon">
+        <i class="fas fa-question-circle"></i>
+      </button>
       <button id="resetExtBtn" title="Reset Connection" class="btn-icon">
         <i class="fas fa-sync-alt"></i>
       </button>
@@ -162,7 +165,7 @@
             <div class="delay-inputs">
               <div class="input-group">
                 <label>Base Delay (s)</label>
-                <input type="number" id="delayInput" value="3" min="0.5" step="0.5">
+                <input type="number" id="delayInput" value="15" min="1" step="1">
               </div>
               <div class="input-group hidden" id="maxDelayContainer">
                 <label>Max Jitter (s)</label>
@@ -193,9 +196,9 @@
             <div id="autoPauseSettings" class="hidden settings-nested">
               <div class="pause-config">
                 <span>Hold for</span>
-                <input type="number" id="autoPauseDurationInput" value="5" class="inline-input">
+                <input type="number" id="autoPauseDurationInput" value="10" class="inline-input">
                 <span>min after</span>
-                <input type="number" id="autoPauseAfterInput" value="40" class="inline-input">
+                <input type="number" id="autoPauseAfterInput" value="25" class="inline-input">
                 <span>msgs</span>
               </div>
             </div>
@@ -242,6 +245,7 @@
               <div class="pulse-dot"></div>
             </div>
             <div id="status" class="status-main">Processing...</div>
+            <div id="status-meta" class="status-meta hidden"></div>
             <div id="counters" class="status-counters">0 / 0 Messages Delivered</div>
           </div>
 
@@ -264,6 +268,60 @@
       </div>
     </div>
   </div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3><i class="fas fa-shield-check"></i> Ban Prevention Guide</h3>
+        <button id="closeHelpBtn" class="close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="tip-card">
+          <div class="tip-icon"><i class="fas fa-clock"></i></div>
+          <div class="tip-text">
+            <strong>Use Long Delays:</strong> Set base delay to at least 15-30 seconds. Fast messaging is the #1 trigger
+            for bans.
+          </div>
+        </div>
+        <div class="tip-card">
+          <div class="tip-icon"><i class="fas fa-shuffle"></i></div>
+          <div class="tip-text">
+            <strong>Random Jitter:</strong> Always enable "Human-like Jitter". Sending at exact intervals looks robotic.
+          </div>
+        </div>
+        <div class="tip-card">
+          <div class="tip-icon"><i class="fas fa-pause"></i></div>
+          <div class="tip-text">
+            <strong>Batch Throttling:</strong> Use Auto-Pause to take a 10-minute break after every 25 messages.
+          </div>
+        </div>
+        <div class="tip-card">
+          <div class="tip-icon"><i class="fas fa-user-tag"></i></div>
+          <div class="tip-text">
+            <strong>Personalize:</strong> Use variables like <code>{{name}}</code>. Sending the same text to 100 people
+            is high risk.
+          </div>
+        </div>
+        <div class="tip-card">
+          <div class="tip-icon"><i class="fas fa-temperature-half"></i></div>
+          <div class="tip-text">
+            <strong>Warm-up:</strong> If your account is new, start with 5-10 messages daily and slowly increase.
+          </div>
+        </div>
+        <div class="tip-card">
+          <div class="tip-icon"><i class="fas fa-comment-slash"></i></div>
+          <div class="tip-text">
+            <strong>Opt-out:</strong> Enable "Privacy Link" (Reply STOP). Reports from users cause instant bans.
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="understandsBtn" class="btn btn-primary">I Understand</button>
+      </div>
+    </div>
+  </div>
+
   <script src="popup.js"></script>
 </body>
 
