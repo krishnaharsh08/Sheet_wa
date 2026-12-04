@@ -59,9 +59,9 @@ exports.createBatchLogs = asyncHandler(async (req, res) => {
   if (useMock()) {
     if (!req.app.locals.usageLogs) req.app.locals.usageLogs = [];
     const newLogs = logs.map(l => ({
+      ...l,
       _id: require('uuid').v4(),
       user: userId,
-      ...l,
       createdAt: new Date(),
       updatedAt: new Date()
     }));
@@ -70,8 +70,8 @@ exports.createBatchLogs = asyncHandler(async (req, res) => {
   }
 
   const logDocs = logs.map(l => ({
-    user: userId,
-    ...l
+    ...l,
+    user: userId
   }));
   await UsageLog.insertMany(logDocs);
   return res.status(201).json({ ok: true, count: logDocs.length });
@@ -79,11 +79,20 @@ exports.createBatchLogs = asyncHandler(async (req, res) => {
 
 exports.listLogs = asyncHandler(async (req, res) => {
   const userId = req.user._id || req.user.id;
+  const { action } = req.query;
+  
   if (useMock()) {
-    const logs = (req.app.locals.usageLogs || []).filter(l => String(l.user) === String(userId)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 500);
-    return res.json(logs);
+    let logs = (req.app.locals.usageLogs || []).filter(l => String(l.user) === String(userId));
+    if (action) {
+      logs = logs.filter(l => l.action === action);
+    }
+    return res.json(logs.sort((a, b) => b.createdAt - a.createdAt).slice(0, 500));
   }
-  const logs = await UsageLog.find({ user: userId }).sort({ createdAt: -1 }).limit(500);
+  
+  const query = { user: userId };
+  if (action) query.action = action;
+  
+  const logs = await UsageLog.find(query).sort({ createdAt: -1 }).limit(500);
   return res.json(logs);
 });
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Star } from 'lucide-react';
+import { ArrowRight, Star, ExternalLink, Send, AlertCircle, Calendar, Smartphone, Zap } from 'lucide-react';
 
 const Hero = () => {
     return (
@@ -42,9 +42,66 @@ const Hero = () => {
                         <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#F59E0B' }}></div>
                         <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#10B981' }}></div>
                     </div>
-                    <div style={{ backgroundColor: 'white', height: '400px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9CA3AF' }}>
-                        [Dashboard Preview Image]
-                        {/* Ideally we would load a real image asset here */}
+                    <div style={{ backgroundColor: '#F8FAFC', padding: '30px', overflow: 'hidden' }}>
+                        {/* Mock Dashboard Content */}
+                        <div style={{ textAlign: 'left', maxWidth: '1000px', margin: '0 auto' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                                <div>
+                                    <h3 style={{ fontSize: '1.5rem', fontWeight: '800', color: '#1E293B', margin: 0 }}>Welcome back, krishna harsh</h3>
+                                    <p style={{ color: '#64748B', fontSize: '14px', margin: '4px 0 0 0' }}>Here's what's happening with your WhatsApp campaigns today.</p>
+                                </div>
+                                <div style={{ backgroundColor: 'white', border: '1px solid #E2E8F0', padding: '8px 16px', borderRadius: '8px', fontSize: '12px', fontWeight: '600', color: '#1E293B', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    Open WhatsApp Web <ExternalLink size={14} />
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
+                                {[
+                                    { label: 'MESSAGES SENT', value: '0', color: '#3B82F6', icon: <Send size={16} />, sub: "Today's Activity", subColor: '#10B981' },
+                                    { label: 'FAILED MESSAGES', value: '0', color: '#EF4444', icon: <AlertCircle size={16} />, sub: "Requires Attention", subColor: '#EF4444' },
+                                    { label: 'MONTHLY TOTAL', value: '0', color: '#8B5CF6', icon: <Calendar size={16} />, sub: "Current Billing Cycle", subColor: '#8B5CF6' }
+                                ].map((stat, i) => (
+                                    <div key={i} style={{ backgroundColor: 'white', padding: '16px', borderRadius: '12px', border: '1px solid #F1F5F9' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                                            <span style={{ fontSize: '10px', fontWeight: '700', color: '#64748B' }}>{stat.label}</span>
+                                            <div style={{ color: stat.color, backgroundColor: `${stat.color}15`, padding: '4px', borderRadius: '6px' }}>{stat.icon}</div>
+                                        </div>
+                                        <div style={{ fontSize: '24px', fontWeight: '800', color: '#1E293B', marginBottom: '4px' }}>{stat.value}</div>
+                                        <div style={{ fontSize: '11px', fontWeight: '600', color: stat.subColor }}>{stat.sub}</div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
+                                <div style={{ backgroundColor: 'white', padding: '16px', borderRadius: '12px', border: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                        <div style={{ backgroundColor: '#FEE2E2', color: '#EF4444', padding: '10px', borderRadius: '10px' }}><Smartphone size={20} /></div>
+                                        <div>
+                                            <div style={{ fontSize: '14px', fontWeight: '700', color: '#1E293B' }}>WhatsApp Connection</div>
+                                            <div style={{ fontSize: '12px', color: '#EF4444', fontWeight: '600' }}>● Disconnected</div>
+                                        </div>
+                                    </div>
+                                    <div style={{ backgroundColor: '#3B82F6', color: 'white', padding: '8px 16px', borderRadius: '8px', fontSize: '12px', fontWeight: '600' }}>Connect Device</div>
+                                </div>
+                                <div style={{ backgroundColor: 'white', padding: '16px', borderRadius: '12px', border: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                    <div style={{ backgroundColor: '#F5F3FF', color: '#8B5CF6', padding: '10px', borderRadius: '10px' }}><Zap size={20} /></div>
+                                    <div>
+                                        <div style={{ fontSize: '14px', fontWeight: '700', color: '#1E293B' }}>SheetWA Extension</div>
+                                        <div style={{ fontSize: '12px', color: '#10B981', fontWeight: '600' }}>Active & Running</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #F1F5F9', padding: '16px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                                    <span style={{ fontSize: '14px', fontWeight: '800', color: '#1E293B' }}>Recent Messages</span>
+                                    <span style={{ fontSize: '12px', fontWeight: '600', color: '#3B82F6' }}>View Full Report →</span>
+                                </div>
+                                <div style={{ height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8', fontSize: '13px', borderTop: '1px solid #F1F5F9' }}>
+                                    No recent message activity found
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

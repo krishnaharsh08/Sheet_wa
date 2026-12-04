@@ -20,9 +20,9 @@ import {
 import { API_URL } from '../config';
 
 const Dashboard = () => {
-    const { user, logout, isExtensionInstalled } = useAuth();
+    const { user, isExtensionInstalled } = useAuth();
     const [connection, setConnection] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const [, setLoading] = useState(true);
     const [logs, setLogs] = useState([]);
     const [stats, setStats] = useState({
         sentToday: 0,

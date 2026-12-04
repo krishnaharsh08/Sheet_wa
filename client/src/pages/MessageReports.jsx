@@ -18,7 +18,7 @@ const MessageReports = () => {
 
         try {
             setLoading(true);
-            const response = await fetch(`${API_URL}/usage/logs`, {
+            const response = await fetch(`${API_URL}/usage/logs?action=send_message`, {
                 headers: {
                     'Authorization': `Bearer ${token}`
                 }

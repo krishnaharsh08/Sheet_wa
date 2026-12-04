@@ -18,7 +18,7 @@ export const AuthProvider = ({ children }) => {
             setUser(parsedUser);
             // Broadcast token to extension
             if (parsedUser.token) {
-                window.postMessage({ type: 'SHEETWA_AUTH_TOKEN', token: parsedUser.token }, '*');
+                window.postMessage({ type: 'SHEETWA_AUTH_TOKEN', token: parsedUser.token }, window.location.origin);
             }
         }
         setLoading(false);
@@ -59,13 +59,13 @@ export const AuthProvider = ({ children }) => {
                 localStorage.setItem('userInfo', JSON.stringify(data));
                 setUser(data);
                 if (data.token) {
-                    window.postMessage({ type: 'SHEETWA_AUTH_TOKEN', token: data.token }, '*');
+                    window.postMessage({ type: 'SHEETWA_AUTH_TOKEN', token: data.token }, window.location.origin);
                 }
                 return { success: true, user: data };
             } else {
                 return { success: false, message: data.message };
             }
-        } catch (error) {
+        } catch {
             return { success: false, message: 'Network error or server unavailable' };
         }
     };
@@ -84,17 +84,55 @@ export const AuthProvider = ({ children }) => {
                 localStorage.setItem('userInfo', JSON.stringify(data));
                 setUser(data);
                 if (data.token) {
-                    window.postMessage({ type: 'SHEETWA_AUTH_TOKEN', token: data.token }, '*');
+                    window.postMessage({ type: 'SHEETWA_AUTH_TOKEN', token: data.token }, window.location.origin);
                 }
                 return { success: true };
             } else {
                 return { success: false, message: data.message };
             }
-        } catch (error) {
+        } catch {
             return { success: false, message: 'Network error or server unavailable' };
         }
     };
 
+
+    // Step 1 of OTP login: email a 6-digit code
+    const requestOtp = async (email) => {
+        try {
+            const response = await fetch(`${API_URL}/auth/otp/request`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email }),
+            });
+            const data = await response.json();
+            return { success: response.ok, message: data.message };
+        } catch {
+            return { success: false, message: 'Network error or server unavailable' };
+        }
+    };
+
+    // Step 2: exchange the code for a session; newPassword is optional (forgot-password flow)
+    const loginWithOtp = async (email, otp, newPassword) => {
+        try {
+            const response = await fetch(`${API_URL}/auth/otp/verify`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, otp, ...(newPassword ? { newPassword } : {}) }),
+            });
+            const data = await response.json();
+            if (response.ok) {
+                localStorage.setItem('userInfo', JSON.stringify(data));
+                setUser(data);
+                if (data.token) {
+                    window.postMessage({ type: 'SHEETWA_AUTH_TOKEN', token: data.token }, window.location.origin);
+                }
+                return { success: true, user: data };
+            }
+            return { success: false, message: data.message };
+        } catch {
+            return { success: false, message: 'Network error or server unavailable' };
+        }
+    };
 
     const logout = () => {
         localStorage.removeItem('userInfo');
@@ -102,7 +140,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, register, logout, loading, isExtensionInstalled }}>
+        <AuthContext.Provider value={{ user, login, register, requestOtp, loginWithOtp, logout, loading, isExtensionInstalled }}>
             {children}
         </AuthContext.Provider>
     );

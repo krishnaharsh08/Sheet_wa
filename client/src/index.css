@@ -44,11 +44,15 @@
   --radius-xl: 1rem;
 }
 
-/* Reset & Base */
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* Reset & Base
+   Kept inside @layer base: an unlayered `* { margin: 0; padding: 0 }` overrides every
+   Tailwind utility (px-3, ml-3, space-y-1 ...) because unlayered CSS beats layered CSS. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 body {

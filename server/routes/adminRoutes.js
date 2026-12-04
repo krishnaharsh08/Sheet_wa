@@ -4,13 +4,35 @@ const { protect, admin } = require('../middleware/authMiddleware');
 const {
     getDashboardStats,
     getAllUsers,
+    getUserDetail,
+    createUser,
     updateUserStatus,
-    deleteUser
+    setUserPlan,
+    deleteUser,
+    listPayments,
+    exportPayments,
+    refundPayment,
+    listMessages,
+    listAuditLogs
 } = require('../controllers/adminController');
 
-router.get('/dashboard', protect, admin, getDashboardStats);
-router.get('/users', protect, admin, getAllUsers);
-router.put('/users/:id/status', protect, admin, updateUserStatus);
-router.delete('/users/:id', protect, admin, deleteUser);
+// Every admin route requires a logged-in admin
+router.use(protect, admin);
+
+router.get('/dashboard', getDashboardStats);
+
+router.get('/users', getAllUsers);
+router.post('/users', createUser);
+router.get('/users/:id', getUserDetail);
+router.put('/users/:id/status', updateUserStatus);
+router.put('/users/:id/plan', setUserPlan);
+router.delete('/users/:id', deleteUser);
+
+router.get('/payments', listPayments);
+router.get('/payments/export', exportPayments); // must stay above /payments/:id routes
+router.post('/payments/:id/refund', refundPayment);
+
+router.get('/messages', listMessages);
+router.get('/audit', listAuditLogs);
 
 module.exports = router;

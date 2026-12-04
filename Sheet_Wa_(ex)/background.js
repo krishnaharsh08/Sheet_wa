@@ -1,7 +1,8 @@
 let isRunning = false;
 let stopRequested = false;
 let startTime = null;
-const API_URL = 'http://localhost:5000/api';
+importScripts('config.js');
+const API_URL = SHEETWA_API_URL;
 
 async function interruptibleDelay(ms) {
   const start = Date.now();
@@ -100,7 +101,7 @@ function getPhone(obj) {
   return '';
 }
 
-function renderTemplate(tpl, row) {
+function renderTemplate(tpl,      row) {
   const base = String(tpl || '').trim();
   if (!base) return String(row['message'] || '');
   return base.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_, key) => {
@@ -124,15 +125,20 @@ function broadcast(status, meta, sent = 0, total = 0, finalElapsed = null, resum
   });
 }
 
+const LOG_CHUNK_SIZE = 100;
+
 async function sendBatchLogs(token, logs) {
   if (!token || !logs.length) return;
-  try {
-    await fetch(`${API_URL}/usage/batch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ logs })
-    });
-  } catch (e) { }
+  for (let i = 0; i < logs.length; i += LOG_CHUNK_SIZE) {
+    try {
+      const res = await fetch(`${API_URL}/usage/batch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ logs: logs.slice(i, i + LOG_CHUNK_SIZE) })
+      });
+      if (!res.ok) console.error('SheetWA: usage log upload failed', res.status);
+    } catch (e) { console.error('SheetWA: usage log upload failed', e); }
+  }
 }
 
 async function runSending(dataset, options, startIndex = 0, currentSent = 0) {
@@ -146,6 +152,7 @@ async function runSending(dataset, options, startIndex = 0, currentSent = 0) {
   let sentCount = currentSent;
   const total = dataset.length;
   let sessionLogs = [];
+  let paused = false;
 
   try {
     if (keepAwake && chrome.power) chrome.power.requestKeepAwake('display');
@@ -175,8 +182,8 @@ async function runSending(dataset, options, startIndex = 0, currentSent = 0) {
         // Create an alarm to wake up the service worker
         chrome.alarms.create('resume-campaign', { delayInMinutes: pauseMin });
 
-        isRunning = false;
-        return; // Exit current execution, wait for alarm
+        paused = true;
+        return; // Exit current execution, wait for alarm (logs flushed in finally)
       }
 
       // 2. Normal Delay
@@ -211,7 +218,6 @@ async function runSending(dataset, options, startIndex = 0, currentSent = 0) {
       sessionLogs.push({ action: 'extension_send', recipient: phone, status, messageText: message, clientMeta: { source: 'Extension', timestamp: Date.now() } });
     }
 
-    if (token) await sendBatchLogs(token, sessionLogs);
     const finalStatus = stopRequested ? 'Stopped' : 'Done!';
     broadcast(finalStatus, '', sentCount, total);
     chrome.runtime.sendMessage({ type: 'DONE', meta: finalStatus, sent: sentCount, total }).catch(() => { });
@@ -222,16 +228,55 @@ async function runSending(dataset, options, startIndex = 0, currentSent = 0) {
   } catch (err) {
     broadcast('Error', err.message, sentCount, total);
   } finally {
-    if (stopRequested || startIndex + sessionLogs.length >= total) {
-      isRunning = false;
+    // Flush logs on every exit path (done, stopped, error, auto-pause) so no sends go unrecorded
+    await sendBatchLogs(token, sessionLogs);
+    isRunning = false;
+    if (!paused) {
       startTime = null;
       if (keepAwake && chrome.power) try { chrome.power.releaseKeepAwake(); } catch (e) { }
     }
   }
 }
 
+// Starts a campaign requested by the website: opens WhatsApp Web in a new tab and sends from there
+async function startFromWeb(msg) {
+  if (isRunning) return { ok: false, error: 'A campaign is already running. Stop it from the extension popup first.' };
+
+  const recipients = [...new Set((Array.isArray(msg.recipients) ? msg.recipients : []).map(normalizePhone))]
+    .filter(p => p.length >= 8 && p.length <= 15)
+    .slice(0, 1000);
+  const text = String(msg.message || '').trim();
+  if (!recipients.length) return { ok: false, error: 'No valid phone numbers (include the country code).' };
+  if (!text) return { ok: false, error: 'Message is empty.' };
+
+  const { sheetwa_token } = await chrome.storage.local.get('sheetwa_token');
+  const tab = await chrome.tabs.create({ url: 'https://web.whatsapp.com/', active: true });
+
+  // Never go below 5s between messages: faster looks like spam to WhatsApp
+  const delayMs = Math.max(5, Number(msg.options && msg.options.delaySeconds) || 15) * 1000;
+  const options = {
+    tpl: text,
+    token: sheetwa_token,
+    delayMs,
+    auto: true,
+    randomDelay: true,
+    maxDelayMs: delayMs + 5000,
+    unsubscribe: false,
+    timestamp: false,
+    keepAwake: true,
+    tabId: tab.id,
+    autoPause: false
+  };
+
+  // Not awaited: the page only needs to know the campaign started
+  runSending(recipients.map(phone => ({ phone })), options);
+  return { ok: true, total: recipients.length };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg.type === 'START_SENDING') {
+  if (msg.type === 'START_FROM_WEB') {
+    startFromWeb(msg).then(sendResponse).catch(err => sendResponse({ ok: false, error: err.message }));
+  } else if (msg.type === 'START_SENDING') {
     runSending(msg.dataset || [], msg.options || {});
     sendResponse({ ok: true });
   } else if (msg.type === 'STOP_SENDING') {

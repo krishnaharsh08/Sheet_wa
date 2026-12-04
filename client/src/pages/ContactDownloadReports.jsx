@@ -1,10 +1,37 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Header from '../components/Header';
 import Sidebar from '../components/Sidebar';
 import Footer from '../components/Footer';
 import { RefreshCw, ChevronLeft, ChevronRight, ArrowUp } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const ContactDownloadReports = () => {
+    const { user } = useAuth();
+    const [reports, setReports] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    const fetchReports = async () => {
+        if (!user?.token) return;
+        setLoading(true);
+        try {
+            const res = await fetch(`${API_URL}/usage/logs?action=contact_download`, {
+                headers: { 'Authorization': `Bearer ${user.token}` }
+            });
+            const data = await res.json();
+            if (res.ok) setReports(data);
+        } catch (err) {
+            console.error('Error fetching download reports:', err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchReports();
+    }, [user]);
+
     const tableHeaderStyle = {
         textAlign: 'left',
         padding: '20px 16px',
@@ -27,7 +54,8 @@ const ContactDownloadReports = () => {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
                             <h1 style={{ fontSize: '2.5rem', fontWeight: '800', color: '#1E293B', margin: 0 }}>Contact Download Reports</h1>
                             <button
-                                onClick={() => window.location.reload()}
+                                onClick={fetchReports}
+                                disabled={loading}
                                 style={{
                                     display: 'flex',
                                     alignItems: 'center',
@@ -41,7 +69,7 @@ const ContactDownloadReports = () => {
                                     border: '1px solid #E2E8F0',
                                     color: '#1E293B'
                                 }}>
-                                <RefreshCw size={18} /> Refresh
+                                <RefreshCw size={18} className={loading ? 'animate-spin' : ''} /> {loading ? 'Refreshing...' : 'Refresh'}
                             </button>
                         </div>
 
@@ -65,15 +93,32 @@ const ContactDownloadReports = () => {
                                         </th>
                                         <th style={tableHeaderStyle}>Source Name</th>
                                         <th style={tableHeaderStyle}>File Name</th>
-                                        <th style={{ ...tableHeaderStyle, textAlign: 'right' }}>Downloaded</th>
+                                        <th style={{ ...tableHeaderStyle, textAlign: 'right' }}>Total Contacts</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr style={{ height: '300px' }}>
-                                        <td colSpan="4" style={{ textAlign: 'center', color: '#94A3B8', fontSize: '16px', fontWeight: '500' }}>
-                                            No Reports Found
-                                        </td>
-                                    </tr>
+                                    {loading && reports.length === 0 ? (
+                                        <tr style={{ height: '300px' }}>
+                                            <td colSpan="4" style={{ textAlign: 'center', color: '#94A3B8' }}>Loading reports...</td>
+                                        </tr>
+                                    ) : reports.length > 0 ? (
+                                        reports.map((item) => (
+                                            <tr key={item._id} style={{ borderBottom: '1px solid #F8FAFC' }}>
+                                                <td style={{ padding: '16px', color: '#64748B' }}>{new Date(item.createdAt).toLocaleString()}</td>
+                                                <td style={{ padding: '16px', color: '#1E293B', fontWeight: '600' }}>{item.recipient || 'Group Export'}</td>
+                                                <td style={{ padding: '16px', color: '#64748B' }}>{item.messageText || 'contacts.csv'}</td>
+                                                <td style={{ padding: '16px', textAlign: 'right', color: '#10B981', fontWeight: '700' }}>
+                                                    {item.details?.count || '0'}
+                                                </td>
+                                            </tr>
+                                        ))
+                                    ) : (
+                                        <tr style={{ height: '300px' }}>
+                                            <td colSpan="4" style={{ textAlign: 'center', color: '#94A3B8', fontSize: '16px', fontWeight: '500' }}>
+                                                No Reports Found
+                                            </td>
+                                        </tr>
+                                    )}
                                 </tbody>
                             </table>
 
@@ -88,7 +133,7 @@ const ContactDownloadReports = () => {
                                 color: '#64748B',
                                 fontSize: '14px'
                             }}>
-                                <span>0–0 of 0</span>
+                                <span>Showing {reports.length} results</span>
                                 <div style={{ display: 'flex', gap: '8px' }}>
                                     <button style={{ border: 'none', backgroundColor: 'transparent', color: '#CBD5E1', cursor: 'default' }}>
                                         <ChevronLeft size={18} />
@@ -109,3 +154,4 @@ const ContactDownloadReports = () => {
 };
 
 export default ContactDownloadReports;
+

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Header from '../components/Header';
 import { Link } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { API_URL } from '../config';
 
 const Tools = () => {
     const { user } = useAuth();
@@ -44,14 +45,14 @@ const Tools = () => {
         setQueueLoading(true);
         try {
             const messages = list.map(r => ({ recipient: r, text: bulkText }));
-            const res = await fetch('/api/messages/queue', {
+            const res = await fetch(`${API_URL}/messages/queue`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ messages })
             });
             const data = await res.json();
             setQueuedCount(data.count || 0);
-        } catch (e) {
+        } catch {
             alert('Queue failed');
         } finally {
             setQueueLoading(false);

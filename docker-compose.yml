@@ -31,8 +31,7 @@ services:
       dockerfile: Dockerfile
       args:
         # Pass API URL(s) at build time; adjust to match your deployed API
-        VITE_API_URL: "http://localhost:5000"
-        REACT_APP_API_URL: "http://localhost:5000"
+        VITE_API_URL: "http://localhost:5000/api"
         BUILD_DIR: "dist" # Vite default
     depends_on:
       - api

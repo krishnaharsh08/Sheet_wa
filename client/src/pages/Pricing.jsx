@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import {
@@ -8,6 +9,7 @@ import {
 } from 'lucide-react';
 
 const Pricing = () => {
+    const navigate = useNavigate();
     const [duration, setDuration] = useState('24'); // '1', '12', '24' months
 
     const plans = [
@@ -153,7 +155,7 @@ const Pricing = () => {
                                 </div>
                                 <p style={{ color: '#64748B', fontSize: '14px', marginBottom: '32px' }}>/number/month</p>
 
-                                <button style={{
+                                <button onClick={() => plan.name !== 'Free' && navigate(`/checkout?plan=${plan.name.toLowerCase()}&months=${duration}`)} style={{
                                     backgroundColor: '#3B82F6',
                                     color: '#FFFFFF',
                                     padding: '12px 24px',

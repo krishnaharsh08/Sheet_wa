@@ -1,21 +1,83 @@
-@reference "../../index.css";
+.container { display: flex; flex-direction: column; gap: 24px; max-width: 1400px; margin: 0 auto; }
 
-.container { @apply space-y-6; }
-.header { @apply flex items-center justify-between; }
-.headerTitle { @apply text-2xl font-bold text-gray-900; }
-.headerMeta { @apply text-sm text-gray-500; }
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.headerTitle { font-size: 24px; font-weight: 700; color: #0f172a; }
+.headerMeta { font-size: 13px; color: #64748b; margin-top: 2px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
-.statsGrid { @apply grid gap-6 md:grid-cols-2 lg:grid-cols-4; }
-.card { @apply bg-white rounded-xl shadow-sm p-6 border border-gray-100; }
-.statHeader { @apply flex items-center justify-between; }
-.statLabel { @apply text-sm font-medium text-gray-500; }
-.statValue { @apply mt-2 text-3xl font-bold text-gray-900; }
-.statIconWrap { @apply p-3 rounded-lg; }
-.statIcon { @apply h-6 w-6 text-white; }
-.subtext { @apply mt-4 text-xs text-gray-500; }
+.iconBtn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px;
+    background: #fff; border: 1px solid #e2e8f0; font-size: 13px; font-weight: 600; color: #334155;
+    transition: border-color 0.15s, background 0.15s;
+}
+.iconBtn:hover { border-color: #cbd5e1; background: #f8fafc; }
+.iconBtnOn { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
+.spin { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-.chartsGrid { @apply grid gap-6 lg:grid-cols-2; }
-.chartCard { @apply bg-white rounded-xl shadow-sm p-6 border border-gray-100; }
-.chartTitle { @apply text-lg font-semibold text-gray-900 mb-4; }
-.plotArea { @apply h-80; }
-.plotCenter { @apply h-80 flex items-center justify-center; }
+.liveDot { width: 8px; height: 8px; border-radius: 999px; background: #10b981; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+.statsGrid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.kpi {
+    position: relative; display: block; background: #fff; border-radius: 16px; padding: 20px;
+    border: 1px solid #e2e8f0; text-decoration: none; color: inherit; overflow: hidden;
+    transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+}
+.kpi:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08); border-color: #cbd5e1; }
+.kpi:focus-visible { outline: 2px solid #ef4444; outline-offset: 2px; }
+.kpiTop { display: flex; align-items: center; justify-content: space-between; }
+.kpiLabel { font-size: 13px; font-weight: 600; color: #64748b; }
+.kpiIcon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #fff; }
+.kpiValue { margin-top: 12px; font-size: 30px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; }
+.kpiSub { margin-top: 6px; font-size: 12px; color: #64748b; }
+.kpiArrow { position: absolute; right: 16px; bottom: 16px; color: #cbd5e1; transition: transform 0.15s, color 0.15s; }
+.kpi:hover .kpiArrow { transform: translateX(3px); color: #64748b; }
+.warn { color: #dc2626; font-weight: 600; }
+
+.grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+@media (min-width: 1024px) { .grid { grid-template-columns: 2fr 1fr; } }
+
+.card { background: #fff; border-radius: 16px; padding: 20px; border: 1px solid #e2e8f0; min-width: 0; }
+.cardHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.cardTitle { font-size: 16px; font-weight: 700; color: #0f172a; }
+.cardSub { font-size: 13px; color: #64748b; margin-top: 2px; }
+.bigNumber { font-size: 26px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; }
+.plot { height: 300px; }
+
+.donutWrap { position: relative; height: 220px; }
+.donutCenter { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.donutTotal { font-size: 26px; font-weight: 800; color: #0f172a; }
+.donutLabel { font-size: 12px; color: #64748b; }
+.legend { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.legendRow {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; font-size: 14px; color: #334155;
+    transition: background 0.15s;
+}
+.legendRow:hover, .legendRowOn { background: #f1f5f9; }
+.legendDot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
+.legendCount { margin-left: auto; font-weight: 700; color: #0f172a; }
+
+.link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: #dc2626; }
+.link:hover { text-decoration: underline; }
+
+.payList { display: flex; flex-direction: column; }
+.payRow { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-top: 1px solid #f1f5f9; }
+.payRow:first-child { border-top: 0; }
+.payAvatar {
+    width: 36px; height: 36px; border-radius: 999px; background: #f1f5f9; color: #475569; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.payWho { min-width: 0; flex: 1; }
+.payName { font-size: 14px; font-weight: 600; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.payMeta { font-size: 12px; color: #64748b; }
+.payAmount { font-weight: 700; color: #047857; }
+
+.errorBox { padding: 24px; border-radius: 16px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; display: flex; align-items: center; gap: 12px; }
+.errorBox button { margin-left: auto; padding: 6px 12px; border-radius: 8px; background: #dc2626; color: #fff; font-weight: 600; font-size: 13px; }
+.empty { padding: 32px 0; text-align: center; color: #94a3b8; font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .kpi, .kpiArrow { transition: none; }
+    .spin, .liveDot { animation: none; }
+}

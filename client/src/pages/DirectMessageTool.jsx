@@ -2,16 +2,43 @@ import React, { useState } from 'react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { Phone, MessageSquare, Send, ChevronDown } from 'lucide-react';
+import { buildNumber, isValidNumber, waLink, openWhatsApp } from '../utils/whatsapp';
+
+const countryCodes = [
+    { code: '91', name: 'India (+91)' },
+    { code: '1', name: 'USA/Canada (+1)' },
+    { code: '44', name: 'UK (+44)' },
+    { code: '61', name: 'Australia (+61)' },
+    { code: '971', name: 'UAE (+971)' },
+    { code: '65', name: 'Singapore (+65)' },
+    { code: '49', name: 'Germany (+49)' },
+    { code: '33', name: 'France (+33)' },
+    { code: '81', name: 'Japan (+81)' },
+    { code: '86', name: 'China (+86)' },
+];
 
 const DirectMessageTool = () => {
+    const [phoneNumber, setPhoneNumber] = useState('');
+    const [countryCode, setCountryCode] = useState('91');
     const [message, setMessage] = useState(
-        `Hi @name, I hope you're having a great week! 👋
+        `Hi, I hope you're having a great week! 👋
 
-I'm thrilled to inform you that the Grandview Apartments Showroom will be available for tours next weekend. If you'd like to take a look, just let me know and I'll arrange a private VIP tour for you 😊
+I'm interested in your services. Let me know when we can connect.
 
-Best regards,
-Mike`
+Best regards,`
     );
+
+    const [error, setError] = useState('');
+
+    const handleSend = () => {
+        const fullNumber = buildNumber(countryCode, phoneNumber);
+        if (!isValidNumber(fullNumber)) {
+            setError('Enter a valid mobile number (digits only, without the country code).');
+            return;
+        }
+        setError('');
+        openWhatsApp(waLink(fullNumber, message));
+    };
 
     const labelStyle = {
         fontSize: '18px',
@@ -32,7 +59,7 @@ Mike`
         color: '#444B59',
         outline: 'none',
         backgroundColor: '#FFFFFF',
-        transition: 'border-color 0.2s'
+        transition: 'all 0.2s'
     };
 
     return (
@@ -50,7 +77,7 @@ Mike`
                             color: '#444B59',
                             marginBottom: '24px'
                         }}>
-                            Send Whatsapp Message Without Saving Number
+                            Send WhatsApp Message Without Saving Number
                         </h1>
                         <p style={{
                             fontSize: '18px',
@@ -72,15 +99,23 @@ Mike`
                                 Phone number <Phone size={20} color="#E91E63" />
                             </label>
                             <div style={{ display: 'flex', gap: '20px' }}>
-                                <div style={{ position: 'relative', width: '200px' }}>
-                                    <select style={{ ...inputStyle, appearance: 'none', cursor: 'pointer' }}>
-                                        <option>Country Code</option>
+                                <div style={{ position: 'relative', width: '250px' }}>
+                                    <select 
+                                        value={countryCode}
+                                        onChange={(e) => setCountryCode(e.target.value)}
+                                        style={{ ...inputStyle, appearance: 'none', cursor: 'pointer', paddingRight: '40px' }}
+                                    >
+                                        {countryCodes.map(c => (
+                                            <option key={c.code} value={c.code}>{c.name}</option>
+                                        ))}
                                     </select>
                                     <ChevronDown size={18} color="#94A3B8" style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                                 </div>
                                 <input
                                     type="text"
-                                    placeholder="Enter your number"
+                                    placeholder="Enter mobile number"
+                                    value={phoneNumber}
+                                    onChange={(e) => setPhoneNumber(e.target.value)}
                                     style={inputStyle}
                                     onFocus={e => e.target.style.borderColor = '#3B82F6'}
                                     onBlur={e => e.target.style.borderColor = '#E2E8F0'}
@@ -108,24 +143,33 @@ Mike`
                             />
                         </div>
 
+                        {error && (
+                            <p role="alert" style={{ color: '#DC2626', textAlign: 'center', marginBottom: '20px', fontSize: '15px' }}>{error}</p>
+                        )}
+
                         {/* Action Button */}
                         <div style={{ display: 'flex', justifyContent: 'center' }}>
-                            <button style={{
-                                backgroundColor: '#3B82F6',
-                                color: '#FFFFFF',
-                                padding: '16px 40px',
-                                borderRadius: '50px',
-                                fontSize: '18px',
-                                fontWeight: '700',
-                                border: 'none',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '12px',
-                                boxShadow: '0 10px 15px -3px rgba(59, 130, 246, 0.3)',
-                                transition: 'transform 0.2s'
-                            }} onMouseEnter={e => e.target.style.transform = 'scale(1.05)'} onMouseLeave={e => e.target.style.transform = 'scale(1)'}>
-                                <MessageSquare size={22} /> Send on WhatsApp
+                            <button 
+                                onClick={handleSend}
+                                style={{
+                                    backgroundColor: '#3B82F6',
+                                    color: '#FFFFFF',
+                                    padding: '16px 40px',
+                                    borderRadius: '50px',
+                                    fontSize: '18px',
+                                    fontWeight: '700',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '12px',
+                                    boxShadow: '0 10px 15px -3px rgba(59, 130, 246, 0.3)',
+                                    transition: 'transform 0.2s'
+                                }} 
+                                onMouseEnter={e => e.target.style.transform = 'scale(1.05)'} 
+                                onMouseLeave={e => e.target.style.transform = 'scale(1)'}
+                            >
+                                <Send size={22} /> Send on WhatsApp
                             </button>
                         </div>
                     </div>
@@ -138,3 +182,4 @@ Mike`
 };
 
 export default DirectMessageTool;
+

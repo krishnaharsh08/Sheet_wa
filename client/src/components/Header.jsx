@@ -7,7 +7,7 @@ const Header = () => {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-    const [activeDropdown, setActiveDropdown] = useState(null); // 'features', 'tools', 'resources'
+    const [activeDropdown, setActiveDropdown] = useState(null); // 'features', 'tools'
     const profileDropdownRef = useRef(null);
     const navRef = useRef(null);
 
@@ -83,16 +83,10 @@ const Header = () => {
         tools: [
             { name: "WhatsApp Bulk Sender", path: "/tools/bulk-sender" },
             { name: "WhatsApp without Saving Number", path: "/tools/direct-message" },
-            { name: "WhatsApp Privacy Extension", path: "/tools/privacy-extension" },
+            { name: "Saved Contacts", path: "/contacts" },
+            { name: "Unsubscribe List", path: "/unsubscribe" },
             { name: "WhatsApp Contact Saver", path: "/tools/contact-saver" },
-            { name: "WhatsApp Number Checker", path: "/tools/number-checker" },
             { name: "WhatsApp Quick Reply", path: "/tools/quick-reply" }
-        ],
-        resources: [
-            "Blogs",
-            "Case Study",
-            "Changelog",
-            "Roadmap"
         ]
     };
 
@@ -173,28 +167,9 @@ const Header = () => {
                         )}
                     </div>
 
-                    {/* Resources Dropdown */}
-                    <div style={{ position: 'relative' }}>
-                        <button
-                            onClick={() => setActiveDropdown(activeDropdown === 'resources' ? null : 'resources')}
-                            style={navItemStyle}
-                        >
-                            Resources <ChevronDown size={14} />
-                        </button>
-                        {activeDropdown === 'resources' && (
-                            <div style={dropdownContainerStyle}>
-                                {menuItems.resources.map(item => (
-                                    <Link key={item} to="#" style={dropdownLinkStyle} onMouseEnter={e => e.target.style.backgroundColor = '#F8FAFC'} onMouseLeave={e => e.target.style.backgroundColor = 'transparent'}>
-                                        {item}
-                                    </Link>
-                                ))}
-                            </div>
-                        )}
-                    </div>
 
-                    <a href="#demos" style={navItemStyle}>Demos</a>
+
                     <Link to="/pricing" style={navItemStyle}>Pricing</Link>
-                    <Link to="/partner" style={navItemStyle}>Partner</Link>
                     <Link to="/faqs" style={navItemStyle}>FAQs</Link>
                 </div>
 
@@ -236,6 +211,16 @@ const Header = () => {
                                             <User size={18} color="#64748B" /> Profile
                                         </div>
                                     </Link>
+                                    {user.role === 'admin' && (
+                                        <Link to="/admin/dashboard" style={dropdownLinkStyle} onClick={() => setProfileDropdownOpen(false)} onMouseEnter={e => e.target.style.backgroundColor = '#F8FAFC'} onMouseLeave={e => e.target.style.backgroundColor = 'transparent'}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#8B5CF6' }}>
+                                                <div style={{ backgroundColor: '#F5F3FF', padding: '4px', borderRadius: '4px' }}>
+                                                    <User size={18} color="#8B5CF6" />
+                                                </div>
+                                                Admin Dashboard
+                                            </div>
+                                        </Link>
+                                    )}
                                     <Link to="/reports/message-delivery" style={dropdownLinkStyle} onClick={() => setProfileDropdownOpen(false)} onMouseEnter={e => e.target.style.backgroundColor = '#F8FAFC'} onMouseLeave={e => e.target.style.backgroundColor = 'transparent'}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                             <LineChart size={18} color="#64748B" /> Reports

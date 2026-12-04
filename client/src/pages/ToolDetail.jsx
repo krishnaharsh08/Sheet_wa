@@ -1,8 +1,9 @@
 import React from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { CheckCircle2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 const toolData = {
     'privacy-extension': {
@@ -37,9 +38,28 @@ const toolData = {
 
 const ToolDetail = () => {
     const { toolId } = useParams();
+    const { user } = useAuth();
+    const navigate = useNavigate();
     const data = toolData[toolId];
 
     if (!data) return <div>Tool not found</div>;
+
+    const handleAction = () => {
+        if (!user) {
+            navigate('/signup');
+            return;
+        }
+
+        // Map toolId to its actual route
+        const routes = {
+            'contact-saver': '/tools/contact-saver',
+            'quick-reply': '/tools/quick-reply',
+            'privacy-extension': '/tools/privacy-extension',
+            'number-checker': '/tools/number-checker' // Even if removed from menu, keep logic
+        };
+
+        navigate(routes[toolId] || '/bulk-upload');
+    };
 
     return (
         <div style={{ backgroundColor: '#FFFFFF', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -97,19 +117,24 @@ const ToolDetail = () => {
                     </div>
 
                     {/* Action Button */}
-                    <button style={{
-                        backgroundColor: '#3B82F6',
-                        color: '#FFFFFF',
-                        padding: '16px 48px',
-                        borderRadius: '50px',
-                        fontSize: '18px',
-                        fontWeight: '700',
-                        border: 'none',
-                        cursor: 'pointer',
-                        boxShadow: '0 10px 15px -3px rgba(59, 130, 246, 0.3)',
-                        transition: 'transform 0.2s'
-                    }} onMouseEnter={e => e.target.style.transform = 'scale(1.05)'} onMouseLeave={e => e.target.style.transform = 'scale(1)'}>
-                        {data.buttonText}
+                    <button 
+                        onClick={handleAction}
+                        style={{
+                            backgroundColor: '#3B82F6',
+                            color: '#FFFFFF',
+                            padding: '16px 48px',
+                            borderRadius: '50px',
+                            fontSize: '18px',
+                            fontWeight: '700',
+                            border: 'none',
+                            cursor: 'pointer',
+                            boxShadow: '0 10px 15px -3px rgba(59, 130, 246, 0.3)',
+                            transition: 'transform 0.2s'
+                        }} 
+                        onMouseEnter={e => e.target.style.transform = 'scale(1.05)'} 
+                        onMouseLeave={e => e.target.style.transform = 'scale(1)'}
+                    >
+                        {user ? "Open Tool Now" : data.buttonText}
                     </button>
                 </div>
             </main>

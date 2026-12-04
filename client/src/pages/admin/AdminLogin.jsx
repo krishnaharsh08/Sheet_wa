@@ -29,7 +29,7 @@ export default function AdminLogin() {
             } else {
                 setError(result.message || "Login failed");
             }
-        } catch (err) {
+        } catch {
             setError("Something went wrong. Please try again.");
         }
     };

@@ -1,12 +1,82 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Header from '../components/Header';
 import Sidebar from '../components/Sidebar';
 import Footer from '../components/Footer';
-import { ListFilter, PlusCircle, ChevronLeft, ChevronRight, ChevronDown, X, UserMinus, Info } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { ListFilter, PlusCircle, ChevronLeft, ChevronRight, ChevronDown, X, UserMinus, Trash2 } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const UnsubscribeList = () => {
+    const { user } = useAuth();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isAccountsPopupOpen, setIsAccountsPopupOpen] = useState(false);
+    const [list, setList] = useState([]);
+    const [loading, setLoading] = useState(false);
+    
+    const [formData, setFormData] = useState({
+        number: '',
+        account: ''
+    });
+
+    useEffect(() => {
+        fetchList();
+    }, [user]);
+
+    const fetchList = async () => {
+        if (!user?.token) return;
+        setLoading(true);
+        try {
+            const res = await fetch(`${API_URL}/unsubscribe`, {
+                headers: { 'Authorization': `Bearer ${user.token}` }
+            });
+            const data = await res.json();
+            if (res.ok) setList(data);
+        } catch (err) {
+            console.error('Error fetching unsubscribe list:', err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleAdd = async () => {
+        if (!formData.number) return alert('Please enter a number');
+        
+        try {
+            const res = await fetch(`${API_URL}/unsubscribe`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${user.token}`
+                },
+                body: JSON.stringify(formData)
+            });
+
+            if (res.ok) {
+                setFormData({ number: '', account: '' });
+                setIsModalOpen(false);
+                fetchList();
+            } else {
+                const data = await res.json();
+                alert(data.message || 'Error adding number');
+            }
+        } catch (err) {
+            console.error('Error adding number:', err);
+        }
+    };
+
+    const handleDelete = async (id) => {
+        if (!window.confirm('Remove from unsubscribe list?')) return;
+        try {
+            const res = await fetch(`${API_URL}/unsubscribe/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${user.token}` }
+            });
+            if (res.ok) fetchList();
+        } catch (err) {
+            console.error('Error deleting number:', err);
+        }
+    };
 
     const tableHeaderStyle = {
         textAlign: 'left',
@@ -110,7 +180,7 @@ const UnsubscribeList = () => {
                                         </div>
                                         <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', gap: '12px', color: '#444B59', fontSize: '15px' }}>
                                             <input type="checkbox" style={{ width: '18px', height: '18px', cursor: 'pointer' }} />
-                                            <span>All (0)</span>
+                                            <span>All ({list.length})</span>
                                         </div>
                                         <div style={{ height: '120px' }}></div>
                                     </div>
@@ -135,15 +205,34 @@ const UnsubscribeList = () => {
                                         <th style={{ ...tableHeaderStyle, width: '100px' }}>S. No</th>
                                         <th style={tableHeaderStyle}>Unsubscribed Number</th>
                                         <th style={tableHeaderStyle}>Account</th>
-                                        <th style={{ ...tableHeaderStyle, textAlign: 'right' }}>Status</th>
+                                        <th style={{ ...tableHeaderStyle, textAlign: 'right' }}>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr style={{ height: '300px' }}>
-                                        <td colSpan="4" style={{ textAlign: 'center', color: '#94A3B8', fontSize: '16px', fontWeight: '500' }}>
-                                            No Unsubscribed Numbers found
-                                        </td>
-                                    </tr>
+                                    {loading ? (
+                                        <tr style={{ height: '200px' }}>
+                                            <td colSpan="4" style={{ textAlign: 'center' }}>Loading...</td>
+                                        </tr>
+                                    ) : list.length > 0 ? (
+                                        list.map((item, index) => (
+                                            <tr key={item._id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                                <td style={{ padding: '16px', color: '#64748B' }}>{index + 1}</td>
+                                                <td style={{ padding: '16px', color: '#1E293B', fontWeight: '600' }}>{item.number}</td>
+                                                <td style={{ padding: '16px', color: '#444B59' }}>{item.account || 'All Accounts'}</td>
+                                                <td style={{ padding: '16px', textAlign: 'right' }}>
+                                                    <button onClick={() => handleDelete(item._id)} style={{ border: 'none', background: 'transparent', color: '#EF4444', cursor: 'pointer' }}>
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    ) : (
+                                        <tr style={{ height: '300px' }}>
+                                            <td colSpan="4" style={{ textAlign: 'center', color: '#94A3B8', fontSize: '16px', fontWeight: '500' }}>
+                                                No Unsubscribed Numbers found
+                                            </td>
+                                        </tr>
+                                    )}
                                 </tbody>
                             </table>
 
@@ -161,11 +250,11 @@ const UnsubscribeList = () => {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <span>Rows per page:</span>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
-                                        <span style={{ fontWeight: '600', color: '#1E293B' }}>10</span>
+                                        <span style={{ fontWeight: '600', color: '#1E293B' }}>{list.length || 10}</span>
                                         <ChevronDown size={14} />
                                     </div>
                                 </div>
-                                <span style={{ minWidth: '60px', textAlign: 'center' }}>0–0 of 0</span>
+                                <span style={{ minWidth: '60px', textAlign: 'center' }}>0–{list.length} of {list.length}</span>
                                 <div style={{ display: 'flex', gap: '16px' }}>
                                     <button style={{ border: 'none', backgroundColor: 'transparent', color: '#CBD5E1', cursor: 'default' }}>
                                         <ChevronLeft size={20} />
@@ -191,7 +280,7 @@ const UnsubscribeList = () => {
                                 </div>
                                 <div>
                                     <h2 style={{ fontSize: '20px', fontWeight: '700', margin: 0 }}>Add to Unsubscribe List</h2>
-                                    <p style={{ fontSize: '13px', margin: '4px 0 0', opacity: 0.9 }}>Add numbers you want to skip while sending campaigns</p>
+                                    <p style={{ fontSize: '13px', margin: '4px 0 0', opacity: 0.9 }}>Add numbers manually to skip while sending campaigns</p>
                                 </div>
                             </div>
                             <X size={20} style={{ cursor: 'pointer' }} onClick={() => setIsModalOpen(false)} />
@@ -203,40 +292,48 @@ const UnsubscribeList = () => {
                                     Number to exclude from Campaigns *
                                 </label>
                                 <div style={{ position: 'relative' }}>
-                                    <select style={{
-                                        width: '100%',
-                                        padding: '12px 16px',
-                                        borderRadius: '10px',
-                                        border: '1px solid #E2E8F0',
-                                        fontSize: '15px',
-                                        outline: 'none',
-                                        appearance: 'none',
-                                        backgroundColor: '#FFFFFF',
-                                        color: '#64748B'
-                                    }}>
-                                        <option value="">Select number</option>
-                                    </select>
-                                    <ChevronDown size={18} style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', pointerEvents: 'none' }} />
+                                    <input 
+                                        type="text"
+                                        placeholder="e.g. 919876543210"
+                                        value={formData.number}
+                                        onChange={e => setFormData({...formData, number: e.target.value})}
+                                        style={{
+                                            width: '100%',
+                                            padding: '12px 16px',
+                                            borderRadius: '10px',
+                                            border: '1px solid #E2E8F0',
+                                            fontSize: '15px',
+                                            outline: 'none',
+                                            backgroundColor: '#FFFFFF',
+                                            color: '#1E293B'
+                                        }}
+                                    />
                                 </div>
                             </div>
 
                             <div style={{ marginBottom: '32px' }}>
                                 <label style={{ display: 'block', fontSize: '15px', fontWeight: '700', color: '#1E293B', marginBottom: '12px' }}>
-                                    Select Your WhatsApp Account *
+                                    Select Your WhatsApp Account (Optional)
                                 </label>
                                 <div style={{ position: 'relative' }}>
-                                    <select style={{
-                                        width: '100%',
-                                        padding: '12px 16px',
-                                        borderRadius: '10px',
-                                        border: '1px solid #E2E8F0',
-                                        fontSize: '15px',
-                                        outline: 'none',
-                                        appearance: 'none',
-                                        backgroundColor: '#FFFFFF',
-                                        color: '#64748B'
-                                    }}>
-                                        <option value="">Select account</option>
+                                    <select 
+                                        value={formData.account}
+                                        onChange={e => setFormData({...formData, account: e.target.value})}
+                                        style={{
+                                            width: '100%',
+                                            padding: '12px 16px',
+                                            borderRadius: '10px',
+                                            border: '1px solid #E2E8F0',
+                                            fontSize: '15px',
+                                            outline: 'none',
+                                            appearance: 'none',
+                                            backgroundColor: '#FFFFFF',
+                                            color: formData.account ? '#1E293B' : '#64748B'
+                                        }}
+                                    >
+                                        <option value="">All Accounts</option>
+                                        <option value="Personal">Personal</option>
+                                        <option value="Business">Business</option>
                                     </select>
                                     <ChevronDown size={18} style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', pointerEvents: 'none' }} />
                                 </div>
@@ -247,30 +344,43 @@ const UnsubscribeList = () => {
                                     <span style={{ color: '#94A3B8' }}>•</span>
                                     <span>These numbers will be automatically excluded from all bulk messages sent from the selected account.</span>
                                 </li>
-                                <li style={{ display: 'flex', gap: '10px', marginBottom: '12px' }}>
-                                    <span style={{ color: '#94A3B8' }}>•</span>
-                                    <span>Helps reduce the chances of getting reported or blocked by recipients.</span>
-                                </li>
                                 <li style={{ display: 'flex', gap: '10px' }}>
                                     <span style={{ color: '#94A3B8' }}>•</span>
-                                    <span>Keeps your campaigns cleaner by respecting user preferences.</span>
+                                    <span>Helps reduce the chances of getting reported or blocked by recipients.</span>
                                 </li>
                             </ul>
                         </div>
 
-                        <div style={{ padding: '0 32px 32px', display: 'flex', justifyContent: 'flex-end' }}>
-                            <button style={{
-                                background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 100%)',
-                                color: '#FFFFFF',
-                                border: 'none',
-                                padding: '12px 40px',
-                                borderRadius: '10px',
-                                fontWeight: '700',
-                                fontSize: '15px',
-                                cursor: 'pointer',
-                                boxShadow: '0 4px 6px -1px rgba(59, 130, 246, 0.3)'
-                            }}>
-                                Add
+                        <div style={{ padding: '0 32px 32px', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                            <button 
+                                onClick={() => setIsModalOpen(false)}
+                                style={{
+                                    padding: '12px 24px',
+                                    borderRadius: '10px',
+                                    border: '1px solid #E2E8F0',
+                                    backgroundColor: '#FFFFFF',
+                                    color: '#475569',
+                                    fontWeight: '600',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                Cancel
+                            </button>
+                            <button 
+                                onClick={handleAdd}
+                                style={{
+                                    background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 100%)',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    padding: '12px 40px',
+                                    borderRadius: '10px',
+                                    fontWeight: '700',
+                                    fontSize: '15px',
+                                    cursor: 'pointer',
+                                    boxShadow: '0 4px 6px -1px rgba(59, 130, 246, 0.3)'
+                                }}
+                            >
+                                Add Number
                             </button>
                         </div>
                     </div>
@@ -283,3 +393,4 @@ const UnsubscribeList = () => {
 };
 
 export default UnsubscribeList;
+

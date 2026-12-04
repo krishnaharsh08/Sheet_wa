@@ -8,11 +8,9 @@ WORKDIR /app
 
 # Build-time API URL for Vite/CRA
 ARG VITE_API_URL
-ARG REACT_APP_API_URL
 ARG PUBLIC_URL=/
 
 ENV VITE_API_URL=${VITE_API_URL}
-ENV REACT_APP_API_URL=${REACT_APP_API_URL}
 ENV PUBLIC_URL=${PUBLIC_URL}
 
 # Install dependencies using cached layers

@@ -23,7 +23,11 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^[A-Z_]' }],
+      // Syncing state from localStorage/route on mount is intentional here
+      'react-hooks/set-state-in-effect': 'off',
+      // AuthContext exports both the provider and the useAuth hook
+      'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
 ])

@@ -114,6 +114,9 @@ exports.loginUser = asyncHandler(async (req, res) => {
     const user = await User.findOne({ email });
 
     if (user && (await user.matchPassword(password))) {
+        if (user.isActive === false) {
+            return res.status(403).json({ message: 'Account is deactivated. Contact support.' });
+        }
         res.json({
             _id: user._id,
             name: user.name,
@@ -126,3 +129,118 @@ exports.loginUser = asyncHandler(async (req, res) => {
     }
 });
 
+
+// ---------------------------------------------------------------------------
+// Login / password reset with a one-time code sent by email
+// ---------------------------------------------------------------------------
+const crypto = require('crypto');
+const OtpToken = require('../models/OtpToken');
+const { sendMail } = require('../utils/mailer');
+
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_RESEND_MS = 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+
+const hashOtp = (email, code) =>
+    crypto.createHmac('sha256', process.env.JWT_SECRET).update(`${email}:${code}`).digest('hex');
+
+const otpRequestSchema = Joi.object({ email: Joi.string().email().required() });
+const otpVerifySchema = Joi.object({
+    email: Joi.string().email().required(),
+    otp: Joi.string().pattern(/^\d{6}$/).required(),
+    // Optional: lets someone who forgot their password choose a new one in the same step
+    newPassword: Joi.string().min(8).max(128).optional(),
+});
+
+// @desc    Email a 6-digit login code
+// @route   POST /api/auth/otp/request
+// @access  Public
+exports.requestOtp = asyncHandler(async (req, res) => {
+    if (useMockMode()) return res.status(503).json({ message: 'OTP login needs the database to be connected' });
+
+    const { error, value } = otpRequestSchema.validate(req.body, { stripUnknown: true });
+    if (error) return res.status(400).json({ message: 'Enter a valid email address' });
+    const email = value.email.toLowerCase().trim();
+
+    const existing = await OtpToken.findOne({ email });
+    if (existing && Date.now() - existing.lastSentAt.getTime() < OTP_RESEND_MS) {
+        const wait = Math.ceil((OTP_RESEND_MS - (Date.now() - existing.lastSentAt.getTime())) / 1000);
+        return res.status(429).json({ message: `Please wait ${wait}s before requesting another code` });
+    }
+
+    const user = await User.findOne({ email });
+    const code = String(crypto.randomInt(100000, 1000000));
+    const send = user && user.isActive !== false;
+
+    await OtpToken.findOneAndUpdate(
+        { email },
+        { codeHash: send ? hashOtp(email, code) : null, attempts: 0, lastSentAt: new Date(), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
+        { upsert: true }
+    );
+
+    if (send) {
+        try {
+            await sendMail({
+                to: email,
+                subject: 'Your SheetWA login code',
+                text: `Your SheetWA login code is ${code}.\n\nIt expires in 10 minutes. If you did not request it, you can ignore this email.`,
+            });
+        } catch (err) {
+            console.error('OTP email failed:', err.message);
+            await OtpToken.deleteOne({ email });
+            return res.status(503).json({ message: 'Could not send the email right now. Please try again later.' });
+        }
+    }
+
+    // Same answer whether or not the account exists
+    res.json({ message: 'If an account exists for this email, a 6-digit code has been sent.' });
+});
+
+// @desc    Log in with the emailed code (optionally setting a new password)
+// @route   POST /api/auth/otp/verify
+// @access  Public
+exports.verifyOtp = asyncHandler(async (req, res) => {
+    if (useMockMode()) return res.status(503).json({ message: 'OTP login needs the database to be connected' });
+
+    const { error, value } = otpVerifySchema.validate(req.body, { stripUnknown: true });
+    if (error) return res.status(400).json({ message: 'Enter the 6-digit code (and a new password of at least 8 characters, if you set one)' });
+    const email = value.email.toLowerCase().trim();
+    const invalid = () => res.status(400).json({ message: 'Invalid or expired code' });
+
+    const token = await OtpToken.findOne({ email });
+    if (!token || !token.codeHash || token.expiresAt < new Date()) return invalid();
+
+    if (token.attempts >= OTP_MAX_ATTEMPTS) {
+        await OtpToken.deleteOne({ email });
+        return res.status(429).json({ message: 'Too many wrong attempts. Request a new code.' });
+    }
+
+    const given = Buffer.from(hashOtp(email, value.otp));
+    const expected = Buffer.from(token.codeHash);
+    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+        token.attempts += 1;
+        await token.save();
+        return invalid();
+    }
+
+    // Single use
+    await OtpToken.deleteOne({ email });
+
+    const user = await User.findOne({ email });
+    if (!user) return invalid();
+    if (user.isActive === false) return res.status(403).json({ message: 'Account is deactivated. Contact support.' });
+
+    if (value.newPassword) {
+        user.password = value.newPassword; // hashed by the User model's pre-save hook
+        await user.save();
+    }
+
+    res.json({
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        token: generateToken(user._id),
+        passwordChanged: Boolean(value.newPassword),
+    });
+});

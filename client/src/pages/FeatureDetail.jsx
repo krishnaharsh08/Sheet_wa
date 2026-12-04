@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 const featureData = {
     'google-sheets': {
@@ -40,6 +41,7 @@ const featureData = {
 const FeatureDetail = () => {
     const { featureId } = useParams();
     const data = featureData[featureId] || featureData['google-sheets'];
+    const { user, isExtensionInstalled } = useAuth();
 
     return (
         <div style={{ backgroundColor: '#FFFFFF', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -87,21 +89,30 @@ const FeatureDetail = () => {
                         {data.description}
                     </p>
 
-                    <Link to="/signup" style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '12px',
-                        backgroundColor: '#3B82F6',
-                        color: '#FFFFFF',
-                        padding: '16px 40px',
-                        borderRadius: '50px',
-                        fontSize: '18px',
-                        fontWeight: '700',
-                        textDecoration: 'none',
-                        transition: 'transform 0.2s',
-                        boxShadow: '0 10px 15px -3px rgba(59, 130, 246, 0.3)'
-                    }}>
-                        Get Started For Free <ArrowRight size={24} />
+                    <Link 
+                        to={user ? "/bulk-upload" : "/signup"} 
+                        onClick={() => {
+                            if (user && isExtensionInstalled) {
+                                // Trigger the extension to open
+                                window.postMessage({ type: 'SHEETWA_OPEN_EXTENSION' }, '*');
+                            }
+                        }}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '12px',
+                            backgroundColor: '#3B82F6',
+                            color: '#FFFFFF',
+                            padding: '16px 40px',
+                            borderRadius: '50px',
+                            fontSize: '18px',
+                            fontWeight: '700',
+                            textDecoration: 'none',
+                            transition: 'transform 0.2s',
+                            boxShadow: '0 10px 15px -3px rgba(59, 130, 246, 0.3)'
+                        }}
+                    >
+                        {user ? "Open Bulk Upload Now" : "Get Started For Free"} <ArrowRight size={24} />
                     </Link>
 
                     <div style={{

@@ -1,14 +1,93 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Header from '../components/Header';
 import Sidebar from '../components/Sidebar';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
-import { Users, UserPlus, Info, ChevronLeft, ChevronRight, X, UserCheck } from 'lucide-react';
+import { Users, UserPlus, Info, ChevronLeft, ChevronRight, X, UserCheck, LogOut } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const Team = () => {
     const { user } = useAuth();
     const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [teamStatus, setTeamStatus] = useState({ adminCode: '', teamAdmin: null, isMember: false });
+    const [members, setMembers] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [joinCode, setJoinCode] = useState('');
+    const [isJoining, setIsJoining] = useState(false);
+
+    const fetchTeamData = async () => {
+        setLoading(true);
+        try {
+            const token = user?.token || localStorage.getItem('token');
+            const headers = { Authorization: `Bearer ${token}` };
+
+            const [statusRes, membersRes] = await Promise.all([
+                fetch(`${API_URL}/team/status`, { headers }),
+                fetch(`${API_URL}/team/members`, { headers })
+            ]);
+
+            if (statusRes.ok) setTeamStatus(await statusRes.json());
+            if (membersRes.ok) setMembers(await membersRes.json());
+        } catch (error) {
+            console.error("Failed to fetch team data", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (user) {
+            fetchTeamData();
+        }
+    }, [user]);
+
+    const handleJoin = async () => {
+        if (!joinCode) return;
+        setIsJoining(true);
+        try {
+            const token = user?.token || localStorage.getItem('token');
+            const res = await fetch(`${API_URL}/team/join`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ adminCode: joinCode })
+            });
+
+            const data = await res.json();
+            if (res.ok) {
+                alert(data.message);
+                setIsJoinModalOpen(false);
+                setJoinCode('');
+                fetchTeamData();
+            } else {
+                alert(data.message);
+            }
+        } catch {
+            alert("Join failed. Please try again.");
+        } finally {
+            setIsJoining(false);
+        }
+    };
+
+    const handleLeave = async () => {
+        if (!window.confirm("Are you sure you want to leave this team?")) return;
+        try {
+            const token = user?.token || localStorage.getItem('token');
+            const res = await fetch(`${API_URL}/team/leave`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (res.ok) {
+                fetchTeamData();
+            }
+        } catch (error) {
+            console.error("Leave failed", error);
+        }
+    };
 
     const tableHeaderStyle = {
         textAlign: 'left',
@@ -73,9 +152,15 @@ const Team = () => {
                                 <p style={{ color: '#64748B', fontSize: '15px' }}>Add members, monitor progress, and manage plan durations</p>
                             </div>
                             <div style={{ display: 'flex', gap: '12px' }}>
-                                <button style={actionButtonStyle} onClick={() => setIsJoinModalOpen(true)}>
-                                    <Users size={18} /> Join Team
-                                </button>
+                                {teamStatus.isMember ? (
+                                    <button style={{ ...actionButtonStyle, color: '#EF4444', borderColor: '#FCA5A5' }} onClick={handleLeave}>
+                                        <LogOut size={18} /> Leave {teamStatus.teamAdmin?.name || 'Team'}
+                                    </button>
+                                ) : (
+                                    <button style={actionButtonStyle} onClick={() => setIsJoinModalOpen(true)}>
+                                        <Users size={18} /> Join Team
+                                    </button>
+                                )}
                                 <button style={{ ...actionButtonStyle }} onClick={() => setIsCreateModalOpen(true)}>
                                     <UserPlus size={18} /> Create Team
                                 </button>
@@ -98,7 +183,9 @@ const Team = () => {
                             marginBottom: '32px'
                         }}>
                             <Info size={18} />
-                            A separate plan is required for each team member.
+                            {teamStatus.isMember 
+                                ? `You are a member of ${teamStatus.teamAdmin?.name}'s team.` 
+                                : "A separate plan is required for each team member."}
                         </div>
 
                         {/* Table Section */}
@@ -111,20 +198,48 @@ const Team = () => {
                             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                 <thead>
                                     <tr style={{ backgroundColor: '#FFFFFF' }}>
-                                        <th style={tableHeaderStyle}>Number</th>
-                                        <th style={tableHeaderStyle}>Plan</th>
-                                        <th style={tableHeaderStyle}>Activation Date</th>
-                                        <th style={tableHeaderStyle}>Expiry Date</th>
+                                        <th style={tableHeaderStyle}>Name</th>
+                                        <th style={tableHeaderStyle}>Email</th>
+                                        <th style={tableHeaderStyle}>Joined Date</th>
                                         <th style={tableHeaderStyle}>Status</th>
                                         <th style={tableHeaderStyle}>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr style={{ height: '240px' }}>
-                                        <td colSpan="6" style={{ textAlign: 'center', color: '#94A3B8', fontSize: '16px', fontWeight: '500' }}>
-                                            No Members found
-                                        </td>
-                                    </tr>
+                                    {loading ? (
+                                        <tr style={{ height: '240px' }}>
+                                            <td colSpan="5" style={{ textAlign: 'center', color: '#94A3B8' }}>Loading members...</td>
+                                        </tr>
+                                    ) : members.length > 0 ? (
+                                        members.map(member => (
+                                            <tr key={member._id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                                <td style={{ padding: '16px', fontSize: '14px', fontWeight: '600' }}>{member.name}</td>
+                                                <td style={{ padding: '16px', fontSize: '14px', color: '#64748B' }}>{member.email}</td>
+                                                <td style={{ padding: '16px', fontSize: '14px', color: '#64748B' }}>{new Date(member.createdAt).toLocaleDateString()}</td>
+                                                <td style={{ padding: '16px' }}>
+                                                    <span style={{
+                                                        padding: '4px 12px',
+                                                        borderRadius: '20px',
+                                                        backgroundColor: member.isActive ? '#DCFCE7' : '#FEE2E2',
+                                                        color: member.isActive ? '#166534' : '#991B1B',
+                                                        fontSize: '12px',
+                                                        fontWeight: '700'
+                                                    }}>
+                                                        {member.isActive ? 'Active' : 'Inactive'}
+                                                    </span>
+                                                </td>
+                                                <td style={{ padding: '16px' }}>
+                                                    <button style={{ border: 'none', background: 'none', color: '#3B82F6', fontWeight: '600', cursor: 'pointer', fontSize: '14px' }}>View Reports</button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    ) : (
+                                        <tr style={{ height: '240px' }}>
+                                            <td colSpan="5" style={{ textAlign: 'center', color: '#94A3B8', fontSize: '16px', fontWeight: '500' }}>
+                                                No Members found
+                                            </td>
+                                        </tr>
+                                    )}
                                 </tbody>
                             </table>
 
@@ -139,15 +254,7 @@ const Team = () => {
                                 color: '#64748B',
                                 fontSize: '14px'
                             }}>
-                                <span>0–0 of 0</span>
-                                <div style={{ display: 'flex', gap: '8px' }}>
-                                    <button style={{ border: 'none', backgroundColor: 'transparent', color: '#CBD5E1', cursor: 'default' }}>
-                                        <ChevronLeft size={18} />
-                                    </button>
-                                    <button style={{ border: 'none', backgroundColor: 'transparent', color: '#CBD5E1', cursor: 'default' }}>
-                                        <ChevronRight size={18} />
-                                    </button>
-                                </div>
+                                <span>{members.length} member(s)</span>
                             </div>
                         </div>
                     </div>
@@ -173,6 +280,9 @@ const Team = () => {
                                 <label style={{ display: 'block', fontSize: '15px', fontWeight: '700', color: '#334155', marginBottom: '12px' }}>Admin Code</label>
                                 <input
                                     type="text"
+                                    value={joinCode}
+                                    onChange={(e) => setJoinCode(e.target.value)}
+                                    placeholder="Enter 4-digit code"
                                     style={{
                                         width: '100%',
                                         padding: '12px 16px',
@@ -184,26 +294,7 @@ const Team = () => {
                                 />
                             </div>
 
-                            <div style={{
-                                backgroundColor: '#F0F9FF',
-                                color: '#0369A1',
-                                padding: '16px',
-                                borderRadius: '8px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '12px',
-                                marginBottom: '20px',
-                                fontSize: '14px'
-                            }}>
-                                <Info size={18} />
-                                No WhatsApp number associated with this account was found.
-                            </div>
-
                             <ul style={{ padding: 0, margin: 0, listStyle: 'none', color: '#64748B', fontSize: '14px', lineHeight: '1.8' }}>
-                                <li style={{ display: 'flex', gap: '8px' }}>
-                                    <span style={{ color: '#94A3B8' }}>•</span>
-                                    <span>If the required number doesn't appear in the dropdown, please log in to the SheetWA extension using the required number.</span>
-                                </li>
                                 <li style={{ display: 'flex', gap: '8px' }}>
                                     <span style={{ color: '#94A3B8' }}>•</span>
                                     <span>Your team admin will be able to view your message reports.</span>
@@ -216,17 +307,21 @@ const Team = () => {
                         </div>
 
                         <div style={{ padding: '0 32px 32px', display: 'flex', justifyContent: 'flex-end' }}>
-                            <button style={{
-                                background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 100%)',
-                                color: '#FFFFFF',
-                                border: 'none',
-                                padding: '10px 40px',
-                                borderRadius: '8px',
-                                fontWeight: '700',
-                                fontSize: '15px',
-                                cursor: 'pointer'
-                            }}>
-                                Join
+                            <button 
+                                onClick={handleJoin}
+                                disabled={isJoining}
+                                style={{
+                                    background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 100%)',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    padding: '10px 40px',
+                                    borderRadius: '8px',
+                                    fontWeight: '700',
+                                    fontSize: '15px',
+                                    cursor: isJoining ? 'not-allowed' : 'pointer',
+                                    opacity: isJoining ? 0.7 : 1
+                                }}>
+                                {isJoining ? 'Joining...' : 'Join'}
                             </button>
                         </div>
                     </div>
@@ -254,17 +349,31 @@ const Team = () => {
                             </div>
                             <div style={{ display: 'flex', marginBottom: '32px' }}>
                                 <span style={{ width: '120px', fontSize: '16px', fontWeight: '700', color: '#334155' }}>Admin Code</span>
-                                <span style={{ fontSize: '16px', color: '#334155' }}>8678</span>
+                                <span style={{ fontSize: '24px', fontWeight: '800', color: '#3B82F6', letterSpacing: '2px' }}>
+                                    {teamStatus.adminCode || '----'}
+                                </span>
                             </div>
 
                             <p style={{ color: '#64748B', fontSize: '14px', margin: 0 }}>
-                                Please take note of the above email address and the Admin code.
+                                Share this code with your team members so they can join your team.
                             </p>
                         </div>
 
                         <div style={{ padding: '0 32px 32px', display: 'flex', justifyContent: 'flex-end' }}>
-                            {/* Placeholder for footer if needed based on screenshot, though your screenshot shows it empty at the bottom right until a button might appear */}
-                            {/* The Create Team screenshot doesn't show a clear 'Create' button at the bottom right like Join does, but I'll add a placeholder if needed */}
+                            <button 
+                                onClick={() => setIsCreateModalOpen(false)}
+                                style={{
+                                    backgroundColor: '#F1F5F9',
+                                    color: '#334155',
+                                    border: 'none',
+                                    padding: '10px 24px',
+                                    borderRadius: '8px',
+                                    fontWeight: '700',
+                                    fontSize: '15px',
+                                    cursor: 'pointer'
+                                }}>
+                                Close
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -276,3 +385,4 @@ const Team = () => {
 };
 
 export default Team;
+

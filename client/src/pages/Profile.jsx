@@ -148,56 +148,7 @@ const Profile = () => {
                             </div>
                         </div>
 
-                        {/* Video Section */}
-                        <div style={{ marginTop: '50px', maxWidth: '600px' }}>
-                            <div style={{
-                                borderRadius: '12px',
-                                overflow: 'hidden',
-                                border: '4px solid #000',
-                                backgroundColor: '#000',
-                                position: 'relative',
-                                cursor: 'pointer'
-                            }}>
-                                <img
-                                    src="https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
-                                    alt="Video Tutorial"
-                                    style={{ width: '100%', display: 'block', opacity: 0.8 }}
-                                />
-                                <div style={{
-                                    position: 'absolute',
-                                    top: '50%',
-                                    left: '50%',
-                                    transform: 'translate(-50%, -50%)',
-                                    width: '60px',
-                                    height: '60px',
-                                    backgroundColor: 'rgba(255,255,255,0.9)',
-                                    borderRadius: '50%',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                }}>
-                                    <div style={{
-                                        width: 0,
-                                        height: 0,
-                                        borderTop: '10px solid transparent',
-                                        borderBottom: '10px solid transparent',
-                                        borderLeft: '18px solid #000',
-                                        marginLeft: '4px'
-                                    }}></div>
-                                </div>
-                                <div style={{
-                                    position: 'absolute',
-                                    bottom: '15px',
-                                    left: '15px',
-                                    color: 'white',
-                                    fontSize: '14px',
-                                    fontWeight: '600',
-                                    textShadow: '0 2px 4px rgba(0,0,0,0.5)'
-                                }}>
-                                    Best Practices to Send Bulk WhatsApp Messages Safely
-                                </div>
-                            </div>
-                        </div>
+
                     </div>
                 </main>
             </div>

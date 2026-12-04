@@ -112,28 +112,7 @@ const Sidebar = () => {
                     }}>New</span>
                 </Link>
 
-                <div style={{ padding: '20px' }}>
-                    <button
-                        onClick={() => alert('Extension installation coming soon! This will link to the Chrome Web Store.')}
-                        style={{
-                            width: '100%',
-                            backgroundColor: '#3B82F6',
-                            color: '#FFFFFF',
-                            border: 'none',
-                            borderRadius: '25px',
-                            padding: '13px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '10px',
-                            fontWeight: '700',
-                            fontSize: '15px',
-                            cursor: 'pointer',
-                            boxShadow: '0 4px 6px -1px rgba(59, 130, 246, 0.3)'
-                        }}>
-                        Install Extension <Send size={18} />
-                    </button>
-                </div>
+
             </div>
 
             <div style={{ borderTop: '1px solid #F3F4F6', padding: '10px 0' }}>

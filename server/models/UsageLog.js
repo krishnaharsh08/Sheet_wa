@@ -7,7 +7,8 @@ const usageLogSchema = new mongoose.Schema(
     recipient: { type: String },
     messageId: { type: String },
     messageText: { type: String },
-    status: { type: String, enum: ['queued', 'processing', 'sent', 'failed'], default: 'sent' },
+    status: { type: String, default: 'success' },
+    details: { type: mongoose.Schema.Types.Mixed }, // For extra data like file size, count, etc.
     error: { type: String },
     campaign: { type: String },
     clientMeta: {

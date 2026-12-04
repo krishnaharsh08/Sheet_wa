@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Dashboard from './pages/Dashboard';
 import Pricing from './pages/Pricing';
+import Checkout from './pages/Checkout';
 import Tools from './pages/Tools';
 import Profile from './pages/Profile';
 import Team from './pages/Team';
@@ -23,6 +24,8 @@ import Guideline from './pages/Guideline';
 import FeatureDetail from './pages/FeatureDetail';
 import BulkSenderTool from './pages/BulkSenderTool';
 import DirectMessageTool from './pages/DirectMessageTool';
+import ContactSaverTool from './pages/ContactSaverTool';
+import QuickReplyTool from './pages/QuickReplyTool';
 import ToolDetail from './pages/ToolDetail';
 import Partner from './pages/Partner';
 import FAQs from './pages/FAQs';
@@ -30,6 +33,9 @@ import AdminLogin from './pages/admin/AdminLogin';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
+import AdminPayments from './pages/admin/AdminPayments';
+import AdminMessages from './pages/admin/AdminMessages';
+import AdminAudit from './pages/admin/AdminAudit';
 
 const PrivateRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -47,6 +53,14 @@ function App() {
           <Route path="/signup" element={<Signup />} />
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/tools" element={<Tools />} />
+          <Route
+            path="/checkout"
+            element={
+              <PrivateRoute>
+                <Checkout />
+              </PrivateRoute>
+            }
+          />
           <Route
             path="/profile"
             element={
@@ -146,6 +160,8 @@ function App() {
           <Route path="/features/:featureId" element={<FeatureDetail />} />
           <Route path="/tools/bulk-sender" element={<BulkSenderTool />} />
           <Route path="/tools/direct-message" element={<DirectMessageTool />} />
+          <Route path="/tools/contact-saver" element={<ContactSaverTool />} />
+          <Route path="/tools/quick-reply" element={<QuickReplyTool />} />
           <Route path="/tools/:toolId" element={<ToolDetail />} />
           <Route path="/partner" element={<Partner />} />
           <Route path="/faqs" element={<FAQs />} />
@@ -179,6 +195,9 @@ function App() {
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="users" element={<UserManagement />} />
+            <Route path="payments" element={<AdminPayments />} />
+            <Route path="messages" element={<AdminMessages />} />
+            <Route path="audit" element={<AdminAudit />} />
           </Route>
         </Routes>
       </Router>
