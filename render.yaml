@@ -33,3 +33,6 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
+      # Website help chatbot: free Gemini API key (https://aistudio.google.com/apikey)
+      - key: CHAT_API_KEY
+        sync: false

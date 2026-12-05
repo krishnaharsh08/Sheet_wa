@@ -72,6 +72,7 @@ app.use('/api/unsubscribe', require('./routes/unsubscribeRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/team', require('./routes/teamRoutes'));
 app.use('/api/payments', require('./routes/paymentRoutes'));
+app.use('/api/chat', require('./routes/chatRoutes'));
 
 // Centralized Error Handling
 app.use(errorHandler);

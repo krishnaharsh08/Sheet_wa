@@ -1,0 +1,160 @@
+SHEETWA - TEAM WORK SUMMARY
+===========================
+
+Project: SheetWA, a tool that sends WhatsApp messages in bulk from a spreadsheet.
+It has three parts:
+  1. Website (React + Vite), hosted on Vercel  -> https://tankar-sheetwa.vercel.app
+  2. Server  (Node.js + Express + MongoDB), hosted on Render -> https://sheet-wa.onrender.com
+  3. Chrome extension, which does the actual sending inside WhatsApp Web
+
+Database: MongoDB Atlas (cloud), database name "sheetwa".
+Code: https://github.com/krishnaharsh08/Sheet_wa (branch: main)
+
+Work is split into three areas:
+  - Helisha : Website and Admin Panel (frontend)
+  - Krishna : Server, Database, Payments, Login and Deployment (backend)
+  - Tejas   : Chrome Extension and WhatsApp Tools
+
+
+------------------------------------------------------------
+1. HELISHA - WEBSITE AND ADMIN PANEL (FRONTEND)
+------------------------------------------------------------
+
+Admin panel (client/src/pages/admin/)
+  - Redesigned the admin layout: sidebar that can be collapsed (remembers
+    the choice), mobile menu, top bar and page links.
+  - Admin Dashboard:
+      * Summary cards: total users, active users, paying users, total
+        earnings, messages sent. Clicking a card opens the matching
+        filtered list.
+      * Charts for messages, revenue and new signups, with 7 / 30 / 90 day
+        ranges and a "Live" mode that refreshes every 30 seconds.
+      * Plan breakdown chart (Free / Basic / Pro) and recent payments list.
+  - User Management page: search by name or email, filter by status and
+    plan, and a user detail window where the admin can give or cancel a
+    plan, activate or deactivate the user, or delete them.
+  - Payments page: list of all payments with filters, refund button,
+    copy transaction ID, and export to CSV (Excel).
+  - Messages page: every message sent through the system, with a live view.
+  - Audit Log page: shows which admin did what and when.
+  - Shared admin pieces: pop-up notifications (toasts), confirmation
+    dialogs, loading placeholders, tabs and page numbers.
+
+Website pages
+  - Pricing page: plan buttons now open the checkout page for that plan.
+  - Checkout page (new): test payment form. Card 4000 0000 0000 0002 shows
+    a declined payment; any other test card succeeds.
+  - Login page: added "Forgot password?" and "Login with OTP". The user
+    enters their email, receives a 6-digit code, and can set a new password
+    in the same step. Includes a 60-second "Resend code" timer.
+
+Design fix
+  - Fixed the broken sidebar spacing. The global CSS reset was overriding
+    Tailwind's spacing classes; it was moved into Tailwind's base layer
+    (client/src/index.css).
+
+
+------------------------------------------------------------
+2. KRISHNA - SERVER, DATABASE, PAYMENTS, LOGIN, DEPLOYMENT (BACKEND)
+------------------------------------------------------------
+
+Security fixes (server/)
+  - Deactivated users can no longer log in or use the app.
+  - Only allowed websites can call the server (ALLOWED_ORIGINS); the
+    server refuses to start in production without it.
+  - Rate limits (request caps) on login, OTP, team join and checkout to
+    stop password guessing and spam.
+  - Server stops with a clear message if the database is not connected,
+    instead of silently running on fake (mock) data.
+  - Admin account is created with a script (seedAdmin.js) using a strong
+    password from settings, not a password written in the code.
+  - Secret files (.env) removed from Git and ignored from now on.
+
+Payments (dummy payment gateway)
+  - Payment model and API: plans Basic (Rs 499 / month) and Pro
+    (Rs 999 / month), with discounts for 12 and 24 months.
+  - A successful payment upgrades the user's plan and sets the expiry date.
+  - Admin APIs: list payments, refund (optionally removing the plan),
+    export to CSV.
+
+Admin APIs
+  - Dashboard statistics: users, paying users, earnings, messages,
+    daily charts.
+  - User search and filters, user details, create user, change status,
+    give or cancel a plan, delete user.
+  - Message monitoring and audit log (records every admin action).
+
+OTP login (forgot password)
+  - 6-digit code sent by email, valid for 10 minutes, one use only.
+  - Max 5 wrong attempts, 60 seconds between resends.
+  - The code is stored encrypted (hashed), never as plain text.
+  - Same reply whether or not the email exists, so nobody can find out
+    which emails are registered.
+  - Email sending via Gmail / Brevo SMTP (free).
+
+Deployment
+  - Moved all local data to MongoDB Atlas (cloud database).
+  - Server deployed on Render; website deployed on Vercel.
+  - Added a health-check address (/healthz) and Render setup file
+    (render.yaml).
+  - Code pushed to the new GitHub repository.
+
+
+------------------------------------------------------------
+3. TEJAS - CHROME EXTENSION AND WHATSAPP TOOLS
+------------------------------------------------------------
+
+Chrome extension (Sheet_Wa_(ex)/)
+  - Connected the website to the extension: the "Start" button in Bulk
+    Sender now passes the numbers and message to the extension, which opens
+    WhatsApp Web and sends them one by one.
+  - Safety limits: at most 1000 numbers per run, duplicates removed, and a
+    random wait (at least 5 seconds) between messages to lower the risk of
+    WhatsApp blocking the number.
+  - Server address moved into one settings file (config.js) and pointed at
+    the live server on Render.
+  - Extension allowed to run on the live website (manifest.json).
+
+WhatsApp tools (website)
+  - Fixed the tools that did not open WhatsApp or send messages:
+      * Bulk Sender: sends through the extension; also shows an "Open chat"
+        list as a manual backup.
+      * Without Saving Number (Direct Message): checks the number and opens
+        the WhatsApp chat directly.
+      * Contact Saver: saves numbers to "My Contacts" and has a chat button
+        for each number.
+      * Quick Reply: saved reply templates with a "Send on WhatsApp" button.
+      * Saved Contacts and Unsubscribe tools now use the correct server
+        address.
+  - Shared number helper (client/src/utils/whatsapp.js): cleans phone
+    numbers, adds the country code correctly (no double code), checks the
+    length, and builds the WhatsApp link.
+
+Bulk Upload (contacts from Excel / CSV)
+  - Only the Phone column needs to be chosen; First Name, Last Name, Email
+    and Country Code are detected automatically.
+  - Default country code (91, India). Numbers longer than 10 digits are
+    split into country code and phone number.
+  - Contacts with no name get "Contact <last 4 digits>".
+
+
+------------------------------------------------------------
+HOW TO RUN AND UPDATE
+------------------------------------------------------------
+
+Run on your own computer
+  - Server:  cd server  ->  npm install  ->  npm run dev   (needs server/.env)
+  - Website: cd client  ->  npm install  ->  npm run dev
+  - Extension: chrome://extensions -> Developer mode -> Load unpacked ->
+    choose the Sheet_Wa_(ex) folder.
+
+Put changes live
+  - Push to the main branch on GitHub. Render and Vercel rebuild by
+    themselves.
+  - After changing extension files, press reload on chrome://extensions.
+
+Settings (never put these in Git)
+  - Render: NODE_ENV, USE_MOCK=false, JWT_SECRET, JWT_EXPIRES_IN, MONGO_URI,
+    ALLOWED_ORIGINS, and SMTP_* for OTP emails.
+  - Vercel: VITE_API_URL = https://sheet-wa.onrender.com/api
+

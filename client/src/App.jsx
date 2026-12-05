@@ -36,6 +36,7 @@ import UserManagement from './pages/admin/UserManagement';
 import AdminPayments from './pages/admin/AdminPayments';
 import AdminMessages from './pages/admin/AdminMessages';
 import AdminAudit from './pages/admin/AdminAudit';
+import ChatWidget from './components/ChatWidget';
 
 const PrivateRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -200,6 +201,7 @@ function App() {
             <Route path="audit" element={<AdminAudit />} />
           </Route>
         </Routes>
+        <ChatWidget />
       </Router>
     </AuthProvider>
   );
