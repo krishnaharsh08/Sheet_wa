@@ -22,7 +22,9 @@ services:
       # Your Vercel URL(s), comma-separated, no trailing slash: https://your-app.vercel.app
       - key: ALLOWED_ORIGINS
         sync: false
-      # Email for OTP login (Brevo / Gmail app password)
+      # Email for OTP login: Brevo API key (free plan blocks SMTP) + MAIL_FROM = your Brevo-verified sender
+      - key: BREVO_API_KEY
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

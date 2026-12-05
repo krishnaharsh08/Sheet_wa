@@ -18,6 +18,17 @@ const Login = () => {
     const { login, requestOtp, loginWithOtp } = useAuth();
     const navigate = useNavigate();
 
+    // If a request takes long, the free server is probably waking up from sleep
+    const [slow, setSlow] = useState(false);
+    useEffect(() => {
+        if (!isSubmitting) {
+            setSlow(false);
+            return undefined;
+        }
+        const t = setTimeout(() => setSlow(true), 4000);
+        return () => clearTimeout(t);
+    }, [isSubmitting]);
+
     useEffect(() => {
         if (cooldown <= 0) return undefined;
         const t = setTimeout(() => setCooldown(cooldown - 1), 1000);
@@ -94,6 +105,11 @@ const Login = () => {
                 {error && (
                     <div role="alert" className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-md border border-red-100 flex items-center gap-2">
                         {error}
+                    </div>
+                )}
+                {slow && (
+                    <div role="status" className="mb-4 p-3 text-sm rounded-md" style={{ backgroundColor: '#FFFBEB', color: '#92400E', border: '1px solid #FDE68A' }}>
+                        Waking up the server, this can take up to a minute. Please wait…
                     </div>
                 )}
                 {info && (
