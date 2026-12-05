@@ -5,7 +5,7 @@ const { SYSTEM_PROMPT, faqAnswer } = require('../utils/chatKnowledge');
 // Any OpenAI-compatible chat API works. Defaults to Google Gemini's free tier.
 // Groq (also free): CHAT_API_URL=https://api.groq.com/openai/v1/chat/completions, CHAT_MODEL=llama-3.1-8b-instant
 const DEFAULT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 const chatSchema = Joi.object({
     messages: Joi.array()
